@@ -1,4 +1,5 @@
-import type { User } from '@/types'
+import type { PublicHoliday } from './generated'
+import type { Range, Status, User, Vacation } from '@/types'
 
 /**
  * Anmeldung und Token. Es gibt zwei Implementierungen mit derselben Form:
@@ -22,4 +23,12 @@ export interface UserService {
   getMe(): Promise<User>
   /** GET /users?search=: Suche nach Vor- oder Nachname, nur für Sekretariat und Dekan. */
   searchUsers(search: string): Promise<User[]>
+}
+
+/** Abwesenheiten und Feiertage laut API. Anlegen, Ändern und Entscheiden kommen mit den späteren Seiten dazu. */
+export interface VacationService {
+  /** GET /absences?from=&to=&status=: Abwesenheiten aller Personen, die den Zeitraum berühren. */
+  getVacations(range: Range, status?: Status): Promise<Vacation[]>
+  /** GET /public-holidays?year=: Feiertage in Baden-Württemberg, inklusive 24.12. und 31.12. */
+  getPublicHolidays(year: number): Promise<PublicHoliday[]>
 }
