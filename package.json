@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
-    "generate:api": "openapi-generator-cli generate -i ../api/openapi.yaml -g typescript-fetch -o src/services/generated"
+    "generate:api": "openapi-generator-cli generate -i provacasy-api.yaml -g typescript-axios -o src/services/generated"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.22",
@@ -17,6 +17,7 @@
     "@fullcalendar/timegrid": "^6.1.22",
     "@fullcalendar/vue3": "^7.1.5",
     "@tailwindcss/vite": "^4.3.3",
+    "axios": "^1.21.1",
     "keycloak-js": "^26.2.5",
     "tailwindcss": "^4.3.3",
     "vue": "^3.5.42",
@@ -25,9 +26,12 @@
   "devDependencies": {
     "@openapitools/openapi-generator-cli": "^2.13.0",
     "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.0.1",
     "typescript": "^5.9.3",
     "vite": "^8.2.2",
     "vite-plugin-vue-devtools": "^8.2.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^2.2.12"
   },
   "engines": {
