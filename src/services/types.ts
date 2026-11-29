@@ -15,3 +15,11 @@ export interface AuthService {
   /** Personen, aus denen auf der Startseite gewählt wird. Nur im Mock-Modus gefüllt. */
   readonly loginOptions: User[]
 }
+
+/** Benutzer laut API. Eine Liste aller Benutzer gibt es dort nicht, nur die Suche für Sekretariat und Dekan. */
+export interface UserService {
+  /** GET /users/me: angemeldeter Benutzer samt Rolle (null = keine Rolle zugewiesen). */
+  getMe(): Promise<User>
+  /** GET /users?search=: Suche nach Vor- oder Nachname, nur für Sekretariat und Dekan. */
+  searchUsers(search: string): Promise<User[]>
+}
