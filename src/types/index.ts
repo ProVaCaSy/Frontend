@@ -1,9 +1,10 @@
 // Domänentypen des Frontends. Sobald der generierte Client vorliegt (services/generated),
 // sollten die Typen für Anfragen und Antworten von dort kommen.
+import type { AbsenceStatus } from '@/services/generated'
 import type { Role } from '@/utils/access'
 
-export type Status = 'genehmigt' | 'beantragt' | 'abgelehnt'
-export type Kind = 'Urlaub' | 'Konferenz'
+/** OPEN (offen), APPROVED (genehmigt), REJECTED (abgelehnt), wie in der API. Es gibt keine Art der Abwesenheit. */
+export type Status = AbsenceStatus
 
 export interface User {
   id: string
@@ -17,7 +18,6 @@ export interface User {
 export interface Vacation {
   id: string
   userId: string
-  kind: Kind
   start: string // YYYY-MM-DD
   end: string // YYYY-MM-DD, inklusive
   note: string

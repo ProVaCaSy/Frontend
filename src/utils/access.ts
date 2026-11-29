@@ -1,6 +1,7 @@
 import type { User } from '@/types'
 
-// PLATZHALTER: Rollennamen an die Gruppen/Rollen in Keycloak und im Backend anpassen.
+// Interne Rollennamen des Frontends. Die Zuordnung zu den Rollen der API (PROFESSOR, SECRETARIAT, DEAN)
+// steht in services/mappers.ts. Die Keycloak-Gruppen wertet nur das Backend aus.
 export const ROLES = {
   PROFESSOR: 'professor',
   SEKRETARIAT: 'sekretariat',
