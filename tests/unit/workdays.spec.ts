@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AbsenceStatus } from '@/services/generated'
 import { dayWeight, halfDayName, monthDays, sum, workdays } from '@/utils/workdays'
 import type { Vacation } from '@/types'
 
@@ -6,7 +7,7 @@ const none = () => undefined
 const holidays = (names: Record<string, string>) => (k: string) => names[k]
 
 function vac(partial: Partial<Vacation> & Pick<Vacation, 'start' | 'end'>): Vacation {
-  return { id: 'v', userId: 'u1', kind: 'Urlaub', note: '', status: 'genehmigt', ...partial }
+  return { id: 'v', userId: 'u1', note: '', status: AbsenceStatus.Approved, ...partial }
 }
 
 describe('halfDayName', () => {
@@ -117,27 +118,18 @@ describe('monthDays', () => {
   })
   it('ignoriert abgelehnte Einträge, zählt aber offene und genehmigte', () => {
     const vacs = [
-      vac({ start: '2026-10-05', end: '2026-10-05', status: 'genehmigt' }),
-      vac({ start: '2026-10-06', end: '2026-10-06', status: 'beantragt' }),
-      vac({ start: '2026-10-07', end: '2026-10-07', status: 'abgelehnt' }),
+      vac({ start: '2026-10-05', end: '2026-10-05', status: AbsenceStatus.Approved }),
+      vac({ start: '2026-10-06', end: '2026-10-06', status: AbsenceStatus.Open }),
+      vac({ start: '2026-10-07', end: '2026-10-07', status: AbsenceStatus.Rejected }),
     ]
     expect(sum(monthDays(vacs, 'u1', 2026, none))).toBe(2)
   })
-  it('zählt standardmäßig nur die Art Urlaub', () => {
+  it('zählt jede Abwesenheit auf den Urlaub, auch mit Bezeichnung', () => {
     const vacs = [
-      vac({ kind: 'Urlaub', start: '2026-10-05', end: '2026-10-05' }),
-      vac({ kind: 'Konferenz', start: '2026-10-06', end: '2026-10-06' }),
+      vac({ start: '2026-10-05', end: '2026-10-05', note: 'Sommerurlaub' }),
+      vac({ start: '2026-10-06', end: '2026-10-06', note: 'Konferenz' }),
     ]
-    expect(sum(monthDays(vacs, 'u1', 2026, none))).toBe(1)
-  })
-  it('berücksichtigt die übergebenen Arten', () => {
-    const vacs = [
-      vac({ kind: 'Urlaub', start: '2026-10-05', end: '2026-10-05' }),
-      vac({ kind: 'Konferenz', start: '2026-10-06', end: '2026-10-06' }),
-    ]
-    expect(sum(monthDays(vacs, 'u1', 2026, none, ['Konferenz']))).toBe(1)
-    expect(sum(monthDays(vacs, 'u1', 2026, none, ['Urlaub', 'Konferenz']))).toBe(2)
-    expect(sum(monthDays(vacs, 'u1', 2026, none, []))).toBe(0)
+    expect(sum(monthDays(vacs, 'u1', 2026, none))).toBe(2)
   })
   it('ignoriert Wochenenden und Feiertage', () => {
     const h = holidays({ '2026-10-07': 'Testfeiertag' })

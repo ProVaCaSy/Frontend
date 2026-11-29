@@ -1,5 +1,6 @@
 import { addDays, parseIso } from './dates'
-import type { Kind, Vacation } from '@/types'
+import { AbsenceStatus } from '@/services/generated'
+import type { Vacation } from '@/types'
 
 /** Liefert den Namen eines Feiertags oder undefined. */
 export type HolidayLookup = (isoDate: string) => string | undefined
@@ -24,16 +25,10 @@ export function workdays(start: string, end: string, holidayName: HolidayLookup)
 }
 
 /** Anrechenbare Tage pro Monat (12 Werte) für eine Person und ein Jahr. Abgelehnte zählen nicht. */
-export function monthDays(
-  vacs: Vacation[],
-  userId: string,
-  year: number,
-  holidayName: HolidayLookup,
-  kinds: Kind[] = ['Urlaub'],
-) {
+export function monthDays(vacs: Vacation[], userId: string, year: number, holidayName: HolidayLookup) {
   const per = Array(12).fill(0) as number[]
   vacs
-    .filter((v) => v.userId === userId && kinds.includes(v.kind) && v.status !== 'abgelehnt')
+    .filter((v) => v.userId === userId && v.status !== AbsenceStatus.Rejected)
     .forEach((v) => {
       for (let k = v.start; k <= v.end; k = addDays(k, 1)) {
         const [y, m] = k.split('-').map(Number)
