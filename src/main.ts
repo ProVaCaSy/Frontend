@@ -1,24 +1,11 @@
 import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import App from './App.vue'
-import router from './router'
-import keycloak from './auth/keycloak'
+import router from '@/router'
 
-async function bootstrap() {
-  try {
-    await keycloak.init({
-      onLoad: 'login-required',
-      pkceMethod: 'S256',
-    })
+const app = createApp(App)
 
-    const app = createApp(App)
+app.use(createPinia())
+app.use(router)
 
-    app.provide('keycloak', keycloak)
-    app.use(router)
-    await router.isReady()
-    app.mount('#app')
-  } catch (error) {
-    console.error('Keycloak-Initialisierung fehlgeschlagen:', error)
-  }
-}
-
-bootstrap()
+app.mount('#app')
