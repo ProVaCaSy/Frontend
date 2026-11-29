@@ -5,8 +5,8 @@ const dates = (year: number) => mockHolidays(year).map((h) => h.date)
 const nameOn = (year: number, date: string) => mockHolidays(year).find((h) => h.date === date)?.name
 
 describe('mockHolidays', () => {
-  it('liefert die 12 gesetzlichen Feiertage in Baden-Württemberg', () => {
-    expect(mockHolidays(2026)).toHaveLength(12)
+  it('liefert die 12 gesetzlichen Feiertage in Baden-Württemberg plus Heiligabend und Silvester', () => {
+    expect(mockHolidays(2026)).toHaveLength(14)
   })
 
   it('enthält nur Tage des angefragten Jahres, ohne Doppelte', () => {
@@ -43,9 +43,9 @@ describe('mockHolidays', () => {
     expect(nameOn(2027, '2027-05-27')).toBe('Fronleichnam')
   })
 
-  it('enthält Heiligabend und Silvester nicht', () => {
-    expect(dates(2026)).not.toContain('2026-12-24')
-    expect(dates(2026)).not.toContain('2026-12-31')
+  it('enthält Heiligabend und Silvester als ganze Feiertage, wie die API', () => {
+    expect(nameOn(2026, '2026-12-24')).toBe('Heiligabend')
+    expect(nameOn(2026, '2026-12-31')).toBe('Silvester')
   })
 
   it('enthält keine Feiertage, die in Baden-Württemberg nicht gelten', () => {

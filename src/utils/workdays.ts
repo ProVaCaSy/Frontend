@@ -5,17 +5,14 @@ import type { Vacation } from '@/types'
 /** Liefert den Namen eines Feiertags oder undefined. */
 export type HolidayLookup = (isoDate: string) => string | undefined
 
-const HALF_DAYS: Record<string, string> = { '12-24': 'Heiligabend', '12-31': 'Silvester' }
-export const halfDayName = (k: string) => HALF_DAYS[k.slice(5)]
-
 // Hinweis: Im Zielbild berechnet das Backend die Urlaubstage. Diese Funktionen
 // liefern die Vorschau im Frontend (Auswahl im Kalender, Statistik im Mockup).
+// Nach Doku (US-U7) und API sind Heiligabend und Silvester ganze Feiertage, sie kommen über holidayName.
 
-/** Anrechnung eines Tages: Wochenende/Feiertag 0, Heiligabend/Silvester 0,5, sonst 1. */
+/** Anrechnung eines Tages: Wochenende und Feiertag 0, sonst 1. */
 export function dayWeight(k: string, holidayName: HolidayLookup) {
   const w = parseIso(k).getDay()
-  if (w === 0 || w === 6 || holidayName(k)) return 0
-  return halfDayName(k) ? 0.5 : 1
+  return w === 0 || w === 6 || holidayName(k) ? 0 : 1
 }
 
 export function workdays(start: string, end: string, holidayName: HolidayLookup) {

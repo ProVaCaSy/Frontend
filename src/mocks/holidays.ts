@@ -1,5 +1,5 @@
 // Feiertage Baden-Württemberg, berechnet. Ersetzt GET /api/public-holidays im Mock-Modus.
-// Heiligabend und Silvester stehen nicht in der Liste, sie rechnet utils/workdays.ts als halbe Tage.
+// Wie die API enthält die Liste auch den 24. und 31. Dezember als ganze Feiertage.
 import type { PublicHoliday } from '@/services/generated'
 import { addDays, pad, toIsoDate } from '@/utils/dates'
 
@@ -22,6 +22,7 @@ function easterSunday(year: number): string {
   return toIsoDate(new Date(year, month - 1, day))
 }
 
+/** Die 12 gesetzlichen Feiertage in Baden-Württemberg plus Heiligabend und Silvester. */
 export function mockHolidays(year: number): PublicHoliday[] {
   const easter = easterSunday(year)
   const fixed = (month: number, day: number) => `${year}-${pad(month)}-${pad(day)}`
@@ -37,7 +38,9 @@ export function mockHolidays(year: number): PublicHoliday[] {
     { date: afterEaster(60), name: 'Fronleichnam' },
     { date: fixed(10, 3), name: 'Tag der Deutschen Einheit' },
     { date: fixed(11, 1), name: 'Allerheiligen' },
+    { date: fixed(12, 24), name: 'Heiligabend' },
     { date: fixed(12, 25), name: '1. Weihnachtstag' },
     { date: fixed(12, 26), name: '2. Weihnachtstag' },
+    { date: fixed(12, 31), name: 'Silvester' },
   ]
 }
