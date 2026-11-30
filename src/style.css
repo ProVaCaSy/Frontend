@@ -58,3 +58,11 @@ body {
   color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
+
+/* Hintergrund von Startseite und Anmeldung: ein heller Schein oben, der in den Seitenhintergrund ausläuft. */
+.login-bg {
+  background: radial-gradient(ellipse at top, var(--color-he-hellblau-25) 0%, var(--app) 60%);
+}
+:root.dark .login-bg {
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--color-he-hellblau) 22%, var(--app)) 0%, var(--app) 60%);
+}
