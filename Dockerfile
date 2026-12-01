@@ -1,10 +1,13 @@
 # Build
 FROM node:24-alpine AS build
+# Java nur für den OpenAPI Generator. Bleibt in dieser Stufe, das fertige Image enthält es nicht.
+RUN apk add --no-cache openjdk21-jre-headless
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# API Client aus der OpenAPI Datei des Backends erzeugen, dann bauen
+RUN npm run generate:api && npm run build
 
 # Auslieferung mit nginx
 FROM nginx:alpine
