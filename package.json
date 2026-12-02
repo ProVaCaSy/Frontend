@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "generate:api": "openapi-generator-cli generate -i https://raw.githubusercontent.com/ProVaCaSy/Backend/main/src/main/resources/openapi/provacasy-api.yaml -g typescript-axios -o src/services/generated",
     "generate:api:local": "openapi-generator-cli generate -i ../Backend/src/main/resources/openapi/provacasy-api.yaml -g typescript-axios -o src/services/generated"
   },
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@openapitools/openapi-generator-cli": "^2.13.0",
     "@vitejs/plugin-vue": "^6.0.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
     "jsdom": "^31.0.1",
     "typescript": "^5.9.3",

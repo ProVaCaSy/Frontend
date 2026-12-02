@@ -34,8 +34,9 @@ jobs:
         run: npm run generate:api
       - name: Typen prüfen
         run: npm run type-check
+      # Mit Testabdeckung, der Bericht coverage/lcov.info geht an SonarQube
       - name: Tests
-        run: npm test
+        run: npm run test:coverage
       - name: Bauen
         run: npm run build
       - name: SonarQube Analyse
