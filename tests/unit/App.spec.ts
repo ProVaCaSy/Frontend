@@ -1,8 +1,20 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '@/App.vue'
+import { AbsenceStatus } from '@/services/generated'
+import { useAuthStore } from '@/stores/auth'
+import { useVacationsStore } from '@/stores/vacations'
+import type { Role } from '@/utils/access'
+
+const { authService, userService, vacationService } = vi.hoisted(() => ({
+  authService: { init: vi.fn(), login: vi.fn(), logout: vi.fn(), getToken: vi.fn(), loginOptions: [] },
+  userService: { getMe: vi.fn(), searchUsers: vi.fn() },
+  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn() },
+}))
+vi.mock('@/services', () => ({ authService, userService, vacationService }))
 
 const page = (text: string) => ({ render: () => h('h1', text) })
 
@@ -12,31 +24,118 @@ function appRouter() {
     routes: [
       { path: '/', component: page('Startseite') },
       { path: '/calendar', component: page('Kalender') },
+      { path: '/stats', component: page('Statistik') },
+      { path: '/overview', component: page('Übersicht') },
+      { path: '/applications', component: page('Anträge') },
     ],
   })
 }
 
-async function mountAt(path: string) {
+/** Meldet vor dem Start der App eine Person mit der Rolle an (oder niemanden, wenn role undefined ist). */
+async function mountAt(path: string, role?: Role | null) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const auth = useAuthStore(pinia)
+  if (role !== undefined) {
+    auth.authenticated = true
+    auth.user = { id: 'u1', name: 'Anna Becker', email: 'a@b.de', role, color: '#fff', annualDays: 30 }
+  }
   const router = appRouter()
   await router.push(path)
-  const wrapper = mount(App, { global: { plugins: [router] } })
-  return { wrapper, router }
+  const wrapper = mount(App, { global: { plugins: [router, pinia] } })
+  await flushPromises()
+  return { wrapper, router, auth, pinia }
 }
 
+beforeEach(() => {
+  vi.resetAllMocks()
+  userService.searchUsers.mockResolvedValue([])
+})
+
 describe('App', () => {
-  it('zeigt die Seite der aktuellen Adresse', async () => {
-    const { wrapper } = await mountAt('/')
-    expect(wrapper.text()).toBe('Startseite')
+  describe('ohne Anmeldung', () => {
+    it('zeigt die Seite der aktuellen Adresse', async () => {
+      const { wrapper } = await mountAt('/')
+      expect(wrapper.text()).toBe('Startseite')
+    })
+
+    it('wechselt die Seite, wenn sich die Adresse ändert', async () => {
+      const { wrapper, router } = await mountAt('/')
+      await router.push('/calendar')
+      expect(wrapper.text()).toBe('Kalender')
+    })
+
+    it('zeigt nichts außer der Seite selbst an, also keinen Rahmen mit Menü', async () => {
+      const { wrapper } = await mountAt('/calendar')
+      expect(wrapper.element.tagName).toBe('H1')
+      expect(wrapper.find('aside').exists()).toBe(false)
+    })
+
+    it('lädt keine Personen', async () => {
+      await mountAt('/')
+      expect(userService.searchUsers).not.toHaveBeenCalled()
+    })
   })
 
-  it('wechselt die Seite, wenn sich die Adresse ändert', async () => {
-    const { wrapper, router } = await mountAt('/')
-    await router.push('/calendar')
-    expect(wrapper.text()).toBe('Kalender')
+  describe('angemeldet mit Rolle', () => {
+    it('zeigt den Rahmen mit der Seite im Hauptbereich', async () => {
+      const { wrapper } = await mountAt('/calendar', 'professor')
+      expect(wrapper.find('aside').exists()).toBe(true)
+      expect(wrapper.get('main').text()).toBe('Kalender')
+    })
+
+    it('zeigt Name und Rolle der angemeldeten Person', async () => {
+      const { wrapper } = await mountAt('/calendar', 'sekretariat')
+      expect(wrapper.get('aside').text()).toContain('Anna Becker')
+      expect(wrapper.get('aside').text()).toContain('Sekretariat')
+    })
+
+    it('zeigt das Menü der Rolle, dem Dekanat zusätzlich die Anträge', async () => {
+      const prof = (await mountAt('/calendar', 'professor')).wrapper
+      expect(prof.get('nav').text()).not.toContain('Anträge')
+      const dekan = (await mountAt('/calendar', 'dekan')).wrapper
+      expect(dekan.get('nav').text()).toContain('Anträge')
+    })
+
+    it('lädt die Personen für die Namen', async () => {
+      await mountAt('/calendar', 'professor')
+      expect(userService.searchUsers).toHaveBeenCalledExactlyOnceWith('')
+    })
+
+    it('lädt die Personen, sobald sich jemand nach dem Start anmeldet', async () => {
+      const { auth } = await mountAt('/calendar')
+      expect(userService.searchUsers).not.toHaveBeenCalled()
+      auth.authenticated = true
+      auth.user = { id: 'u1', name: 'Anna Becker', email: 'a@b.de', role: 'professor', color: '#fff', annualDays: 30 }
+      await flushPromises()
+      expect(userService.searchUsers).toHaveBeenCalledOnce()
+    })
+
+    it('meldet beim Klick auf Logout ab', async () => {
+      authService.logout.mockResolvedValue(undefined)
+      const { wrapper } = await mountAt('/calendar', 'professor')
+      await wrapper.findAll('button').find((b) => b.text().includes('Logout'))!.trigger('click')
+      expect(authService.logout).toHaveBeenCalledOnce()
+    })
+
+    it('zeigt dem Dekanat die Zahl der offenen Anträge im Menü', async () => {
+      const { wrapper, pinia } = await mountAt('/calendar', 'dekan')
+      useVacationsStore(pinia).add({ userId: 'u2', start: '2026-10-05', end: '2026-10-06', note: '' }, AbsenceStatus.Open)
+      await flushPromises()
+      expect(wrapper.get('[data-testid=nav-pending]').text()).toBe('1')
+    })
   })
 
-  it('zeigt nichts außer der Seite selbst an', async () => {
-    const { wrapper } = await mountAt('/calendar')
-    expect(wrapper.element.tagName).toBe('H1')
+  describe('angemeldet ohne Rolle', () => {
+    it('zeigt nur die Seite und keinen Rahmen (Landing Page)', async () => {
+      const { wrapper } = await mountAt('/', null)
+      expect(wrapper.text()).toBe('Startseite')
+      expect(wrapper.find('aside').exists()).toBe(false)
+    })
+
+    it('lädt keine Personen', async () => {
+      await mountAt('/', null)
+      expect(userService.searchUsers).not.toHaveBeenCalled()
+    })
   })
 })

@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+
+/* Der Dunkelmodus wird über die Klasse "dark" am html-Element gesteuert (siehe composables/useTheme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Hausfarben der Hochschule Esslingen aus der Corporate Design Guide.
+   Nutzbar als bg-he-dunkelblau, text-he-rot, border-he-hellblau-50 und so weiter. */
+@theme {
+  --color-he-dunkelblau: #193058;
+  --color-he-rot: #b6163d;
+  --color-he-hellblau: #00aadc;
+  --color-he-hellblau-75: #8abde2;
+  --color-he-hellblau-50: #b4d3ed;
+  --color-he-hellblau-25: #dbe9f7;
+  --color-he-hellblau-15: #eaf2fa;
+  --color-he-grau: #f0f0f0;
+}
+
+/* Rollen-Farben. Komponenten nutzen diese Namen (bg-app, bg-surface, text-fg, bg-primary, ...)
+   und müssen sich nicht um hell und dunkel kümmern. Hell ist der Standard. */
+:root {
+  --app: var(--color-he-grau); /* Seitenhintergrund */
+  --surface: #fff; /* Karten, Menü */
+  --fg: var(--color-he-dunkelblau); /* Text. Abgestuft über text-fg/70, Linien über border-fg/15 */
+  --primary: var(--color-he-dunkelblau); /* Hauptknöpfe */
+  --primary-fg: #fff; /* Schrift auf Hauptknöpfen */
+  --accent: var(--color-he-hellblau); /* Hervorhebungen, Fokus, Markierungen */
+  --danger: var(--color-he-rot); /* Löschen, Ablehnen */
+  --danger-fg: #fff;
+  color-scheme: light;
+}
+
+/* Dunkelmodus: Dunkelblau wird zum Hintergrund, Hellblau zum Akzent. Dunkelblau als Knopf wäre dort unsichtbar. */
+:root.dark {
+  --app: var(--color-he-dunkelblau);
+  --surface: color-mix(in srgb, white 7%, var(--color-he-dunkelblau));
+  --fg: #fff;
+  --primary: var(--color-he-hellblau);
+  --primary-fg: var(--color-he-dunkelblau); /* etwa 4,8 zu 1 Kontrast */
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-fg: var(--fg);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+}
+
+/* Alle Schriften sind lokal, die App lädt nichts von außen. */
+html,
+body {
+  background: var(--app);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Hintergrund von Startseite und Anmeldung: ein heller Schein oben, der in den Seitenhintergrund ausläuft. */
+.login-bg {
+  background: radial-gradient(ellipse at top, var(--color-he-hellblau-25) 0%, var(--app) 60%);
+}
+:root.dark .login-bg {
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--color-he-hellblau) 22%, var(--app)) 0%, var(--app) 60%);
+}
