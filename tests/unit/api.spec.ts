@@ -1,7 +1,15 @@
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi, createHttp } from '@/services/api'
 import type { AuthService } from '@/services/types'
+
+// Die Basisadresse kommt aus der Config. Hier lässt sie sich pro Test einstellen.
+const cfg = vi.hoisted(() => ({ apiUrl: '' }))
+vi.mock('@/services/config', () => ({ config: cfg }))
+
+beforeEach(() => {
+  cfg.apiUrl = ''
+})
 
 function fakeAuth(token?: string) {
   return {
@@ -66,6 +74,31 @@ describe('createHttp', () => {
     }
     await expect(createHttp(auth, { adapter: failing }).get('/users/me')).rejects.toThrow('Netzwerkfehler')
     expect(auth.login).not.toHaveBeenCalled()
+  })
+})
+
+describe('Basisadresse', () => {
+  it('kommt aus der Config', () => {
+    cfg.apiUrl = 'https://api.example.org/api'
+    expect(createHttp(fakeAuth()).defaults.baseURL).toBe('https://api.example.org/api')
+  })
+
+  it('ist nicht gesetzt, wenn die Config sie nicht kennt, dann gilt der Pfad /api der generierten Klassen', () => {
+    cfg.apiUrl = ''
+    expect(createHttp(fakeAuth()).defaults.baseURL).toBeUndefined()
+  })
+
+  it('lässt sich beim Aufruf überschreiben', () => {
+    cfg.apiUrl = 'https://api.example.org/api'
+    expect(createHttp(fakeAuth(), { baseURL: '/anders' }).defaults.baseURL).toBe('/anders')
+  })
+
+  it('wird für die Aufrufe der generierten Klassen verwendet, ohne /api doppelt zu setzen', async () => {
+    cfg.apiUrl = 'https://api.example.org/api'
+    const server = fakeServer()
+    await createApi(fakeAuth('abc'), createHttp(fakeAuth('abc'), { adapter: server.adapter })).users.getCurrentUser()
+    expect(server.requests[0]!.baseURL).toBe('https://api.example.org/api')
+    expect(server.requests[0]!.url).toBe('/users/me')
   })
 })
 

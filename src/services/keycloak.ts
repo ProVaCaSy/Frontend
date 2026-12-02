@@ -1,16 +1,15 @@
 import Keycloak from 'keycloak-js'
+import { config } from './config'
 import type { AuthService } from './types'
 
 // Die Instanz wird erst bei Bedarf erzeugt. Im Mock-Modus fehlt die Konfiguration, dann wird sie nie gebraucht.
 let kc: Keycloak | null = null
 function client(): Keycloak {
-  if (!kc) {
-    kc = new Keycloak({
-      url: import.meta.env.VITE_KEYCLOAK_URL,
-      realm: import.meta.env.VITE_KEYCLOAK_REALM,
-      clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID,
-    })
-  }
+  kc ??= new Keycloak({
+    url: config.keycloakUrl,
+    realm: config.keycloakRealm,
+    clientId: config.keycloakClientId,
+  })
   return kc
 }
 
