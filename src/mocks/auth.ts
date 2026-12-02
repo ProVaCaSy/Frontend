@@ -11,7 +11,7 @@ export function createMockAuth(navigate?: (path: string) => void): AuthService {
     init: () => Promise.resolve(mockLoggedInDto() !== null),
 
     login(userId) {
-      mockLogin(userId ?? MOCK_USERS[0]!.id, navigate)
+      mockLogin(userId ?? MOCK_USERS[0].id, navigate)
       return Promise.resolve()
     },
 

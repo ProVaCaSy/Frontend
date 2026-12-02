@@ -27,7 +27,7 @@ export function createHttp(auth: AuthService, options: CreateAxiosDefaults = {})
 
   http.interceptors.response.use(undefined, async (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) await auth.login()
-    return Promise.reject(error)
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)))
   })
 
   return http
