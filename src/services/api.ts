@@ -6,16 +6,18 @@ import {
   UsersApi,
   VacationEntitlementsApi,
 } from './generated'
+import { config } from './config'
 import type { AuthService } from './types'
 
 /**
  * HTTP-Client für alle Aufrufe des Backends:
  * - hängt das Access Token als "Authorization: Bearer" an jede Anfrage,
  * - leitet bei 401 (Token fehlt oder ist ungültig) erneut zur Anmeldung.
- * Die Basisadresse kommt aus VITE_API_URL. Ist sie nicht gesetzt, gilt der Pfad /api aus der OpenAPI-Datei.
+ * Die Basisadresse kommt aus der Config (API_URL, mit /api am Ende). Ist sie nicht gesetzt, gilt der Pfad /api aus der
+ * OpenAPI-Datei.
  */
 export function createHttp(auth: AuthService, options: CreateAxiosDefaults = {}): AxiosInstance {
-  const http = axios.create({ baseURL: import.meta.env.VITE_API_URL || undefined, ...options })
+  const http = axios.create({ baseURL: config.apiUrl || undefined, ...options })
 
   http.interceptors.request.use(async (config) => {
     const token = await auth.getToken()
