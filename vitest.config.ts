@@ -9,6 +9,14 @@ export default mergeConfig(
       environment: 'jsdom',
       include: ['tests/**/*.spec.ts'],
       setupFiles: ['tests/setup.ts'],
+      // Testabdeckung (npm run test:coverage). lcov liest SonarQube, text zeigt eine Tabelle im Terminal.
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'lcov'],
+        include: ['src/**/*.{ts,vue}'],
+        // Erzeugter API Client zählt nicht, den schreiben wir nicht selbst
+        exclude: ['src/services/generated/**'],
+      },
     },
   }),
 )
