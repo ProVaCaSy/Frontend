@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolveConfig } from '@/services/config'
 
-const path = (file: string) => fileURLToPath(new URL(`../../${file}`, import.meta.url))
+// Pfade ab dem Projektordner, denn dort startet npm test. import.meta.url ist in der Testumgebung keine Datei-Adresse.
+const path = (file: string) => resolve(process.cwd(), file)
 const read = (file: string) => readFileSync(path(file), 'utf8')
 
 describe('index.html', () => {
