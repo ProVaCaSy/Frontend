@@ -4,7 +4,7 @@ import { MOCK_USERS } from './users'
 import { pad } from '@/utils/dates'
 
 // Benutzer-ID der n-ten Person in MOCK_USERS (1 = Anna Becker, ...)
-const u = (n: number) => MOCK_USERS[n - 1]!.id
+const u = (n: number) => MOCK_USERS[n - 1].id
 
 /** Beispieleinträge im aktuellen Monat. Es gibt keine Art der Abwesenheit, jede Abwesenheit zählt als Urlaub. */
 export function mockVacations(): Vacation[] {

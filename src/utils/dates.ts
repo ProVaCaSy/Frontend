@@ -36,7 +36,7 @@ export function rangeKeys(a: string, b: string) {
 /** Ausgewählte Tage zu zusammenhängenden Zeiträumen zusammenfassen. */
 export function toRanges(keys: Set<string>): { start: string; end: string }[] {
   const out: { start: string; end: string }[] = []
-  for (const k of [...keys].sort()) {
+  for (const k of [...keys].sort((a, b) => a.localeCompare(b))) {
     const last = out[out.length - 1]
     if (last && addDays(last.end, 1) === k) last.end = k
     else out.push({ start: k, end: k })
