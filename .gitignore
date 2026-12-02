@@ -12,6 +12,9 @@ node_modules
 dist
 dist-ssr
 coverage
+
+# Aus der OpenAPI Datei im Backend Repo erzeugt (npm run generate:api), nicht einchecken
+src/services/generated
 *.local
 *.local.*
 
