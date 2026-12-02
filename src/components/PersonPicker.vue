@@ -8,6 +8,9 @@ import type { User } from '@/types'
 const props = defineProps<{ users: User[] }>()
 const model = defineModel<string>({ required: true })
 
+// Attribute von außen (zum Beispiel id für ein label) gehören an das Textfeld, nicht an den umgebenden div
+defineOptions({ inheritAttrs: false })
+
 const listId = useId()
 const text = ref('')
 
@@ -43,6 +46,7 @@ function onInput(e: Event) {
 <template>
   <div class="relative">
     <input
+      v-bind="$attrs"
       :value="text"
       type="text"
       :list="listId"

@@ -47,6 +47,12 @@ describe('PersonPicker', () => {
       expect(shown(w)).toBe('Jonas Weber (jonas@firma.de)')
     })
 
+    it('gibt Attribute von außen an das Textfeld weiter, zum Beispiel die id für ein label', () => {
+      const w = mount(PersonPicker, { props: { modelValue: '', users: MOCK_USERS }, attrs: { id: 'person-feld' } })
+      expect(w.get('input').attributes('id')).toBe('person-feld')
+      expect(w.element.getAttribute('id')).toBeNull() // nicht am umgebenden div
+    })
+
     it('markiert ein leeres Feld nicht als ungültig', () => {
       const w = mountPicker()
       expect(input(w).attributes('aria-invalid')).toBeUndefined()

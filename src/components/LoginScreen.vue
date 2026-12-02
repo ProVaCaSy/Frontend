@@ -53,7 +53,7 @@ const entries = computed(() =>
           v-for="{ role, desc, tone, u } in entries"
           :key="role ?? 'none'"
           type="button"
-          class="group flex w-full items-center gap-4 rounded-xl border border-fg/10 bg-fg/[0.03] p-4 text-left transition hover:border-accent hover:bg-fg/[0.07]"
+          class="group flex w-full items-center gap-4 rounded-xl border border-fg/10 bg-fg/3 p-4 text-left transition hover:border-accent hover:bg-fg/7"
           @click="emit('login', u)"
         >
           <div :class="['flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold', tone]">
