@@ -1,0 +1,2 @@
+# Shell Skripte immer mit LF Zeilenenden, sonst bricht sh im Container ab (wichtig unter Windows)
+*.sh text eol=lf

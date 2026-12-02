@@ -23,8 +23,19 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Java braucht der OpenAPI Generator für den API Client
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Abhängigkeiten installieren
         run: npm ci
+      - name: API Client aus der OpenAPI Datei des Backends erzeugen
+        run: npm run generate:api
+      - name: Typen prüfen
+        run: npm run type-check
+      - name: Tests
+        run: npm test
       - name: Bauen
         run: npm run build
       - name: SonarQube Analyse
