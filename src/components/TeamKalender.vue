@@ -1,0 +1,182 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import FullCalendar, { useCalendarController } from '@fullcalendar/vue3'
+import themePlugin from '@fullcalendar/vue3/themes/classic'
+import dayGridPlugin from '@fullcalendar/vue3/daygrid'
+import timeGridPlugin from '@fullcalendar/vue3/timegrid'
+import interactionPlugin from '@fullcalendar/vue3/interaction'
+import deLocale from '@fullcalendar/vue3/locales/de'
+import type { CalendarOptions, DateSelectInfo, DatesSetInfo } from '@fullcalendar/vue3'
+import { useHolidays } from '@/composables/useHolidays'
+import { useTheme } from '@/composables/useTheme'
+import { absenceEvents, holidayEvents, pickedEvents, selectedRange, toggleDays } from '@/utils/calendar'
+import { addDays, toRanges } from '@/utils/dates'
+import { ICONS } from '@/utils/icons'
+import { btnCls } from '@/utils/styles'
+import type { Range, User, Vacation } from '@/types'
+
+// Die Stylesheets von FullCalendar stehen in src/style.css (Ebene "components"), damit sie die Tailwind-Klassen
+// der Knöpfe in der Kopfzeile nicht überstimmen.
+
+// Der Kalender erhält Einträge, Personen und Feiertage von der View und kennt weder Store noch Backend.
+// add: Eine Abwesenheit soll eingetragen werden, mit den markierten Zeiträumen (oder ohne).
+// range: Der sichtbare Zeitraum hat sich geändert. Die View lädt dafür die Abwesenheiten.
+const props = defineProps<{ vacations: Vacation[]; users: User[]; holidays: Record<string, string> }>()
+const emit = defineEmits<{ add: [ranges?: Range[]]; range: [range: Range] }>()
+
+const { dayWeight } = useHolidays()
+const { dark } = useTheme()
+
+// Der Controller wird für das Springen zu einem Datum gebraucht (controller.gotoDate)
+const controller = useCalendarController()
+
+// Zugriff auf die Kalender-API, nur für unselect() (gehört nicht zum Controller)
+const cal = ref<{ getApi(): { unselect(): void } } | null>(null)
+const dateInput = ref<HTMLInputElement | null>(null)
+
+const nameOf = (id: string) => props.users.find((u) => u.id === id)?.name ?? '—'
+
+// Zu einem Datum springen: Der Knopf "jump" öffnet den Datumsdialog des Browsers
+const jump = (e: Event) => {
+  const value = (e.target as HTMLInputElement).value // YYYY-MM-DD
+  if (value) controller.gotoDate(value)
+}
+
+// --- Mehrfachauswahl ---
+// FullCalendar markiert immer nur einen zusammenhängenden Bereich. Damit mehrere Zeiträume möglich sind,
+// sammeln wir die gewählten Tage selbst und zeigen sie als Hintergrund.
+const picked = ref<Set<string>>(new Set())
+const pickedRanges = computed(() => toRanges(picked.value))
+const workdayCount = computed(() => [...picked.value].reduce((n, k) => n + dayWeight(k), 0))
+
+function onSelect(info: DateSelectInfo) {
+  // Ein markierter Tag wird beim erneuten Klick wieder abgewählt
+  picked.value = toggleDays(picked.value, selectedRange(info))
+  cal.value?.getApi().unselect() // eigene Markierung statt der von FullCalendar
+}
+function submit() {
+  emit('add', pickedRanges.value)
+  picked.value = new Set()
+}
+const cancel = () => (picked.value = new Set())
+
+// --- Ereignisse: Abwesenheiten, Feiertage, gewählte Tage ---
+const events = computed(() => [
+  ...absenceEvents(props.vacations, nameOf),
+  ...holidayEvents(props.holidays),
+  ...pickedEvents(pickedRanges.value),
+])
+
+// Der sichtbare Zeitraum (im Monat auch die Tage der Nachbarmonate). Das Ende von FullCalendar ist exklusiv.
+function onDatesSet(info: DatesSetInfo) {
+  emit('range', { start: info.startStr.slice(0, 10), end: addDays(info.endStr.slice(0, 10), -1) })
+}
+
+// --- Kopfzeile in den Farben der Hochschule ---
+
+// SVG-Symbol als HTML-Zeichenkette. iconContent erwartet { html: '...' }, eine reine Zeichenkette gilt als Text.
+const svg = (d: string, stroke = 1.7) =>
+  `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
+
+// Gemeinsame Klassen für Knöpfe mit Rand
+const OUTLINE = 'rounded-lg border border-fg/15 hover:bg-fg/5'
+
+// Klassen je Knopf. info.name ist der Name aus headerToolbar.
+function buttonClass(info: { name: string; isSelected: boolean; buttonGroup: { hasSelection: boolean } | null }) {
+  // Ansichtsumschalter (Monat, Woche, Tag): der aktive Knopf ist hervorgehoben
+  if (info.buttonGroup?.hasSelection) {
+    return `px-3 py-1 rounded-md text-sm transition ${info.isSelected ? 'bg-primary text-primary-fg font-medium' : 'text-fg/60 hover:text-fg'}`
+  }
+  switch (info.name) {
+    case 'add':
+      return 'h-8 w-8 flex items-center justify-center rounded-lg bg-primary text-primary-fg hover:bg-primary/90 transition'
+    case 'jump':
+      return `h-8 w-8 flex items-center justify-center text-fg/80 ${OUTLINE}`
+    case 'today':
+      return `px-3 py-1.5 text-sm ${OUTLINE}`
+    default:
+      return `h-8 w-8 ${OUTLINE}` // prev und next
+  }
+}
+
+const options = computed<CalendarOptions>(() => ({
+  controller, // für controller.gotoDate()
+  plugins: [themePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin],
+  locale: deLocale,
+  colorScheme: dark.value ? 'dark' : 'light', // Dunkelmodus der App übernehmen
+  initialView: 'dayGridMonth',
+  firstDay: 1,
+  height: '100%',
+
+  // Reihenfolge wie im Mockup: Umschalter, Plus, Datum, Heute, Zurück und Weiter
+  headerToolbar: {
+    start: 'title',
+    end: 'dayGridMonth,timeGridWeek,timeGridDay add jump today prev,next',
+  },
+  // add und jump sind eigene Knöpfe, die übrigen werden nur umbenannt
+  buttons: {
+    add: { text: '+ Eintrag', hint: 'Abwesenheit eintragen', display: 'icon', iconContent: { html: svg('M12 5v14M5 12h14', 2.5) }, click: () => emit('add') },
+    jump: { text: 'Datum', hint: 'Zu Datum springen', display: 'icon', iconContent: { html: svg(ICONS.calendar) }, click: () => dateInput.value?.showPicker() },
+    today: { text: 'Heute', display: 'text' },
+    prev: { text: '‹', hint: 'Zurück', display: 'text' },
+    next: { text: '›', hint: 'Weiter', display: 'text' },
+  },
+  headerToolbarClass: 'mb-5 flex flex-wrap items-center justify-between gap-3',
+  toolbarSectionClass: 'flex flex-wrap items-center gap-2',
+  toolbarTitleClass: 'text-xl md:text-2xl font-semibold',
+  buttonGroupClass: (info: { hasSelection: boolean }) =>
+    info.hasSelection ? 'inline-flex rounded-lg bg-fg/5 border border-fg/10 p-0.5' : 'inline-flex gap-2',
+  buttonClass,
+
+  selectable: true,
+  select: onSelect,
+  datesSet: onDatesSet,
+  events: events.value,
+}))
+</script>
+
+<template>
+  <div class="h-full min-h-[560px]">
+    <FullCalendar ref="cal" :options="options" />
+
+    <!-- Verstecktes Datumsfeld für den Knopf "Datum" -->
+    <input ref="dateInput" type="date" class="sr-only" tabindex="-1" aria-hidden="true" @change="jump" />
+
+    <!-- Leiste mit der aktuellen Auswahl -->
+    <div
+      v-if="picked.size > 0"
+      class="fixed inset-x-3 bottom-4 z-40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-fg/10 bg-surface py-2 pl-5 pr-2 shadow-2xl md:inset-x-auto md:bottom-6 md:left-1/2 md:-translate-x-1/2"
+    >
+      <div class="text-sm" data-testid="selection">
+        <span class="font-semibold">{{ picked.size }} {{ picked.size === 1 ? 'Tag' : 'Tage' }}</span> ausgewählt
+        <span class="text-fg/60">· {{ workdayCount }} {{ workdayCount === 1 ? 'Arbeitstag' : 'Arbeitstage' }} · {{ pickedRanges.length }} {{ pickedRanges.length === 1 ? 'Zeitraum' : 'Zeiträume' }}</span>
+      </div>
+      <button type="button" :class="btnCls" @click="submit">Abwesenheit eintragen</button>
+      <button
+        type="button"
+        aria-label="Auswahl abbrechen"
+        title="Auswahl abbrechen"
+        class="h-9 w-9 rounded-lg text-fg/60 hover:bg-fg/10 hover:text-fg"
+        @click="cancel"
+      >✕</button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* Einträge: ein heller Rand hält sie auch auf dem dunklen Hintergrund sichtbar. Offene Einträge haben einen gestrichelten Rand. */
+:deep(.fc-absence) {
+  border: 1px solid var(--color-he-hellblau-50);
+}
+:deep(.fc-open) {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+/* Feiertage und gewählte Tage als getönter Hintergrund */
+:deep(.fc-holiday) {
+  --fc-classic-background-event-opacity: 20%;
+}
+:deep(.fc-picked) {
+  --fc-classic-background-event-opacity: 40%;
+}
+</style>

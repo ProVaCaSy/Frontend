@@ -9,9 +9,8 @@
 /* Der Dunkelmodus wird über die Klasse "dark" am html-Element gesteuert (siehe composables/useTheme.ts). */
 @custom-variant dark (&:where(.dark, .dark *)); /* NOSONAR: Tailwind-4-Anweisung, gültig */
 
-/* Hausfarben der Hochschule Esslingen aus der Corporate Design Guide.
-   Nutzbar als bg-he-dunkelblau, text-he-rot, border-he-hellblau-50 und so weiter. */
-@theme {
+/* Hausfarben der Hochschule Esslingen aus der Corporate Design Guide. */
+@theme static {
   --color-he-dunkelblau: #193058;
   --color-he-rot: #b6163d;
   --color-he-hellblau: #00aadc;
