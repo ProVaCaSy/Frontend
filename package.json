@@ -12,15 +12,13 @@
     "generate:api": "openapi-generator-cli generate -i provacasy-api.yaml -g typescript-axios -o src/services/generated"
   },
   "dependencies": {
-    "@fullcalendar/core": "^6.1.22",
-    "@fullcalendar/daygrid": "^6.1.22",
-    "@fullcalendar/timegrid": "^6.1.22",
     "@fullcalendar/vue3": "^7.1.5",
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.21.1",
     "keycloak-js": "^26.2.5",
     "pinia": "^4.1.0",
     "tailwindcss": "^4.3.3",
+    "temporal-polyfill": "^1.0.9",
     "vue": "^3.5.42",
     "vue-router": "^5.3.1"
   },
