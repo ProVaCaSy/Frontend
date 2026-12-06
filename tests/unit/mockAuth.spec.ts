@@ -26,11 +26,11 @@ describe('mockLoggedInDto', () => {
 })
 
 describe('mockLogin', () => {
-  it('speichert die ID und geht zum Kalender', () => {
+  it('speichert die ID und geht zur Startseite der App (Statistik)', () => {
     const go = vi.fn()
     mockLogin(third.id, go)
     expect(sessionStorage.getItem(KEY)).toBe(third.id)
-    expect(go).toHaveBeenCalledExactlyOnceWith('/calendar')
+    expect(go).toHaveBeenCalledExactlyOnceWith('/stats')
   })
 })
 
@@ -66,11 +66,11 @@ describe('mockAuth', () => {
     expect(mockAuth.loginOptions.some((u) => u.role === null)).toBe(true) // Person ohne Rolle für die Landing Page
   })
 
-  it('login speichert die gewählte Person und geht zum Kalender', async () => {
+  it('login speichert die gewählte Person und geht zur Startseite der App (Statistik)', async () => {
     const go = vi.fn()
     await createMockAuth(go).login(third.id)
     expect(sessionStorage.getItem(KEY)).toBe(third.id)
-    expect(go).toHaveBeenCalledExactlyOnceWith('/calendar')
+    expect(go).toHaveBeenCalledExactlyOnceWith('/stats')
   })
 
   it('login ohne ID wählt die erste Person', async () => {

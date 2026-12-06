@@ -1,3 +1,4 @@
+import { START_PATH } from '@/router/start'
 import type { User as ApiUser } from '@/services/generated'
 import { MOCK_USER_DTOS } from './users'
 
@@ -15,7 +16,7 @@ export function mockLoggedInDto(): ApiUser | null {
 
 export function mockLogin(userId: string, navigate: Navigate = goTo): void {
   sessionStorage.setItem(KEY, userId)
-  navigate('/calendar') // lädt neu, damit init() den Benutzer liest
+  navigate(START_PATH) // lädt neu, damit init() den Benutzer liest
 }
 
 export function mockLogout(navigate: Navigate = goTo): void {
