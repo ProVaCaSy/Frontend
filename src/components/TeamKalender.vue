@@ -36,7 +36,19 @@ const dateInput = ref<HTMLInputElement | null>(null)
 
 const nameOf = (id: string) => props.users.find((u) => u.id === id)?.name ?? '—'
 
-// Zu einem Datum springen: Der Knopf "jump" öffnet den Datumsdialog des Browsers
+// Zu einem Datum springen: Der Knopf "jump" öffnet den Datumsdialog des Browsers. Der Dialog hängt immer unter dem
+// Feld, das ihn öffnet. Deshalb wird das unsichtbare Feld vorher unter den Knopf gelegt.
+function openDatePicker(ev: MouseEvent) {
+  const input = dateInput.value
+  if (!input) return
+  const target = (ev.currentTarget ?? ev.target) as HTMLElement | null
+  const rect = (target?.closest('button') ?? target)?.getBoundingClientRect()
+  if (rect) {
+    input.style.left = `${rect.left}px`
+    input.style.top = `${rect.bottom}px`
+  }
+  input.showPicker()
+}
 const jump = (e: Event) => {
   const value = (e.target as HTMLInputElement).value // YYYY-MM-DD
   if (value) controller.gotoDate(value)
@@ -117,7 +129,7 @@ const options = computed<CalendarOptions>(() => ({
   // add und jump sind eigene Knöpfe, die übrigen werden nur umbenannt
   buttons: {
     add: { text: '+ Eintrag', hint: 'Abwesenheit eintragen', display: 'icon', iconContent: { html: svg('M12 5v14M5 12h14', 2.5) }, click: () => emit('add') },
-    jump: { text: 'Datum', hint: 'Zu Datum springen', display: 'icon', iconContent: { html: svg(ICONS.calendar, 2) }, click: () => dateInput.value?.showPicker() },
+    jump: { text: 'Datum', hint: 'Zu Datum springen', display: 'icon', iconContent: { html: svg(ICONS.calendar, 2) }, click: openDatePicker },
     today: { text: 'Heute', display: 'text' },
     prev: { text: '‹', hint: 'Zurück', display: 'text' },
     next: { text: '›', hint: 'Weiter', display: 'text' },
@@ -137,11 +149,18 @@ const options = computed<CalendarOptions>(() => ({
 </script>
 
 <template>
-  <div class="h-full min-h-[560px]">
+  <div class="h-full min-h-140">
     <FullCalendar ref="cal" :options="options" />
 
-    <!-- Verstecktes Datumsfeld für den Knopf "Datum" -->
-    <input ref="dateInput" type="date" class="sr-only" tabindex="-1" aria-hidden="true" @change="jump" />
+    <!-- Verstecktes Datumsfeld für den Knopf "Datum". Es liegt fest im Fenster und wird beim Öffnen unter den Knopf gelegt. -->
+    <input
+      ref="dateInput"
+      type="date"
+      class="pointer-events-none fixed h-px w-px opacity-0"
+      tabindex="-1"
+      aria-hidden="true"
+      @change="jump"
+    />
 
     <!-- Leiste mit der aktuellen Auswahl -->
     <div

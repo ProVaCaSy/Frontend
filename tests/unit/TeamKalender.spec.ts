@@ -175,10 +175,63 @@ describe('TeamKalender', () => {
       expect(k.wrapper.emitted('add')).toEqual([[]])
     })
 
-    it('Datum öffnet den Datumsdialog des Browsers', () => {
-      const k = mountKalender()
-      k.options().buttons.jump.click()
-      expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledOnce()
+    describe('Datumsdialog', () => {
+      /** Ein Knopf an einer bestimmten Stelle im Fenster, wie ihn FullCalendar beim Klick als Ziel liefert. */
+      const buttonAt = (left: number, bottom: number) => {
+        const btn = document.createElement('button')
+        btn.getBoundingClientRect = () => ({ left, bottom, top: bottom - 32, right: left + 32, width: 32, height: 32, x: left, y: bottom - 32, toJSON: () => ({}) })
+        return btn
+      }
+      const clickEvent = (target: HTMLElement, currentTarget: HTMLElement | null = target) => ({ target, currentTarget }) as unknown as MouseEvent
+      const input = (k: Kalender) => k.wrapper.get('input[type=date]').element as HTMLInputElement
+
+      it('öffnet den Datumsdialog des Browsers', () => {
+        const k = mountKalender()
+        k.options().buttons.jump.click(clickEvent(buttonAt(120, 80)))
+        expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledOnce()
+      })
+
+      it('legt das Feld vor dem Öffnen unter den Knopf, damit der Dialog dort erscheint und nicht unten links', () => {
+        let seen = { left: '', top: '' }
+        HTMLInputElement.prototype.showPicker = vi.fn(function (this: HTMLInputElement) {
+          seen = { left: this.style.left, top: this.style.top }
+        })
+        const k = mountKalender()
+        k.options().buttons.jump.click(clickEvent(buttonAt(120, 80)))
+        expect(seen).toEqual({ left: '120px', top: '80px' })
+      })
+
+      it('folgt dem Knopf, wenn er an einer anderen Stelle sitzt', () => {
+        const k = mountKalender()
+        k.options().buttons.jump.click(clickEvent(buttonAt(120, 80)))
+        k.options().buttons.jump.click(clickEvent(buttonAt(300, 140)))
+        expect(input(k).style.left).toBe('300px')
+        expect(input(k).style.top).toBe('140px')
+      })
+
+      it('nimmt den Knopf, auch wenn der Klick das Symbol im Knopf getroffen hat', () => {
+        const btn = buttonAt(210, 66)
+        const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg') as unknown as HTMLElement
+        btn.appendChild(icon)
+        const k = mountKalender()
+        k.options().buttons.jump.click(clickEvent(icon, null)) // currentTarget fehlt, nur das Symbol ist bekannt
+        expect(input(k).style.left).toBe('210px')
+        expect(input(k).style.top).toBe('66px')
+      })
+
+      it('öffnet den Dialog auch dann, wenn die Stelle des Knopfes nicht zu ermitteln ist', () => {
+        const k = mountKalender()
+        k.options().buttons.jump.click({} as MouseEvent)
+        expect(HTMLInputElement.prototype.showPicker).toHaveBeenCalledOnce()
+      })
+
+      it('verwendet ein unsichtbares, festes Feld statt eines Feldes im Textfluss', () => {
+        const classes = mountKalender().wrapper.get('input[type=date]').classes()
+        expect(classes).toContain('fixed')
+        expect(classes).toContain('opacity-0')
+        expect(classes).toContain('pointer-events-none')
+        expect(classes).not.toContain('sr-only')
+      })
     })
 
     it('springt zu dem gewählten Datum', async () => {
