@@ -203,7 +203,40 @@ describe('TeamKalender', () => {
         expect(active).toContain('bg-primary')
         expect(active).toContain('text-primary-fg')
         expect(idle).not.toContain('bg-primary')
-        expect(idle).toContain('text-fg/60')
+        expect(idle).toContain('text-fg') // volle Schriftfarbe, nicht abgeschwächt
+        expect(idle).not.toMatch(/text-fg\/\d/)
+      })
+
+      it('gibt jedem Knopf einen ausdrücklichen Hintergrund, damit der blaugraue Standard des Themes nie durchscheint', () => {
+        const k = mountKalender()
+        const infos = [
+          { name: 'add', isSelected: false, buttonGroup: null },
+          { name: 'jump', isSelected: false, buttonGroup: null },
+          { name: 'today', isSelected: false, buttonGroup: null },
+          { name: 'prev', isSelected: false, buttonGroup: null },
+          { name: 'next', isSelected: false, buttonGroup: null },
+          { name: 'dayGridMonth', isSelected: true, buttonGroup: { hasSelection: true } },
+          { name: 'timeGridWeek', isSelected: false, buttonGroup: { hasSelection: true } },
+        ]
+        for (const info of infos) expect(cls(k, info), info.name).toMatch(/\bbg-(primary|surface|transparent)\b/)
+      })
+
+      it('setzt bei jedem Knopf die Schriftfarbe zum Hintergrund, nie Dunkelblau auf einem Blaugrau', () => {
+        const k = mountKalender()
+        for (const name of ['jump', 'today', 'prev', 'next']) {
+          const c = cls(k, { name, isSelected: false, buttonGroup: null })
+          expect(c, name).toContain('bg-surface')
+          expect(c, name).toContain('text-fg')
+        }
+        const add = cls(k, { name: 'add', isSelected: false, buttonGroup: null })
+        expect(add).toContain('bg-primary')
+        expect(add).toContain('text-primary-fg')
+      })
+
+      it('zeichnet das Symbol des Datumsknopfes mit kräftigem Strich in der Schriftfarbe', () => {
+        const html = mountKalender().options().buttons.jump.iconContent.html as string
+        expect(html).toContain('stroke="currentColor"')
+        expect(html).toContain('stroke-width="2"')
       })
 
       it('macht den Plus-Knopf zum Hauptknopf in Primärfarbe', () => {

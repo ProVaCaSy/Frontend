@@ -78,20 +78,21 @@ function onDatesSet(info: DatesSetInfo) {
 const svg = (d: string, stroke = 1.7) =>
   `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
 
-// Gemeinsame Klassen für Knöpfe mit Rand
-const OUTLINE = 'rounded-lg border border-fg/15 hover:bg-fg/5'
+// Gemeinsame Klassen für Knöpfe mit Rand. Der Hintergrund ist ausdrücklich gesetzt, sonst scheint der blaugraue
+// Standard des Themes classic durch und Dunkelblau darauf ist schlecht lesbar.
+const OUTLINE = 'rounded-lg border border-fg/30 bg-surface text-fg transition hover:bg-fg/10'
 
 // Klassen je Knopf. info.name ist der Name aus headerToolbar.
 function buttonClass(info: { name: string; isSelected: boolean; buttonGroup: { hasSelection: boolean } | null }) {
-  // Ansichtsumschalter (Monat, Woche, Tag): der aktive Knopf ist hervorgehoben
+  // Ansichtsumschalter (Monat, Woche, Tag): der aktive Knopf ist hervorgehoben, die übrigen haben volle Schriftfarbe
   if (info.buttonGroup?.hasSelection) {
-    return `px-3 py-1 rounded-md text-sm transition ${info.isSelected ? 'bg-primary text-primary-fg font-medium' : 'text-fg/60 hover:text-fg'}`
+    return `px-3 py-1 rounded-md text-sm transition ${info.isSelected ? 'bg-primary text-primary-fg font-medium' : 'bg-transparent text-fg hover:bg-fg/10'}`
   }
   switch (info.name) {
     case 'add':
       return 'h-8 w-8 flex items-center justify-center rounded-lg bg-primary text-primary-fg hover:bg-primary/90 transition'
     case 'jump':
-      return `h-8 w-8 flex items-center justify-center text-fg/80 ${OUTLINE}`
+      return `h-8 w-8 flex items-center justify-center ${OUTLINE}`
     case 'today':
       return `px-3 py-1.5 text-sm ${OUTLINE}`
     default:
@@ -116,7 +117,7 @@ const options = computed<CalendarOptions>(() => ({
   // add und jump sind eigene Knöpfe, die übrigen werden nur umbenannt
   buttons: {
     add: { text: '+ Eintrag', hint: 'Abwesenheit eintragen', display: 'icon', iconContent: { html: svg('M12 5v14M5 12h14', 2.5) }, click: () => emit('add') },
-    jump: { text: 'Datum', hint: 'Zu Datum springen', display: 'icon', iconContent: { html: svg(ICONS.calendar) }, click: () => dateInput.value?.showPicker() },
+    jump: { text: 'Datum', hint: 'Zu Datum springen', display: 'icon', iconContent: { html: svg(ICONS.calendar, 2) }, click: () => dateInput.value?.showPicker() },
     today: { text: 'Heute', display: 'text' },
     prev: { text: '‹', hint: 'Zurück', display: 'text' },
     next: { text: '›', hint: 'Weiter', display: 'text' },

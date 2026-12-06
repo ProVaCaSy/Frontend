@@ -90,6 +90,15 @@ body {
   --fc-classic-primary: var(--primary);
   --fc-classic-primary-foreground: var(--primary-fg);
 
+  /* Standard der Knöpfe: heller Grund mit Schrift in der Textfarbe. Ohne das ist der Standard des Themes ein
+     blaugrauer Schiefer mit weißer Schrift. */
+  --fc-classic-button: var(--surface);
+  --fc-classic-button-border: color-mix(in srgb, var(--fg) 30%, transparent);
+  --fc-classic-button-strong: color-mix(in srgb, var(--fg) 12%, var(--surface));
+  --fc-classic-button-strong-border: color-mix(in srgb, var(--fg) 45%, transparent);
+  --fc-classic-button-outline: color-mix(in srgb, var(--accent) 60%, transparent);
+  --fc-classic-button-foreground: var(--fg);
+
   /* Einträge in HE-Dunkelblau mit weißer Schrift. Feiertage als hellblauer Hintergrund. */
   --fc-classic-event: var(--color-he-dunkelblau);
   --fc-classic-event-contrast: #fff;
