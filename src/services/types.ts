@@ -1,5 +1,5 @@
 import type { PublicHoliday } from './generated'
-import type { Range, Status, User, Vacation } from '@/types'
+import type { Range, Statistics, Status, User, Vacation } from '@/types'
 
 /**
  * Anmeldung und Token. Es gibt zwei Implementierungen mit derselben Form:
@@ -31,4 +31,10 @@ export interface VacationService {
   getVacations(range: Range, status?: Status): Promise<Vacation[]>
   /** GET /public-holidays?year=: Feiertage in Baden-Württemberg, inklusive 24.12. und 31.12. */
   getPublicHolidays(year: number): Promise<PublicHoliday[]>
+}
+
+/** Urlaubsstatistik laut API. Professoren erhalten nur die eigene Zeile, Sekretariat und Dekanat die ganze Fakultät. */
+export interface StatisticsService {
+  /** GET /statistics?year=: Anspruch, genommene und verbleibende Tage. Ohne Jahr das laufende Jahr. */
+  getStatistics(year?: number): Promise<Statistics>
 }

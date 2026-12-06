@@ -1,6 +1,11 @@
-import { Role as ApiRole, type Absence as ApiAbsence, type User as ApiUser } from '@/services/generated'
+import {
+  Role as ApiRole,
+  type Absence as ApiAbsence,
+  type StatisticsResponse as ApiStatistics,
+  type User as ApiUser,
+} from '@/services/generated'
 import { ROLES, type Role } from '@/utils/access'
-import type { User, Vacation } from '@/types'
+import type { Statistics, User, Vacation } from '@/types'
 
 // Rollen der API auf die Rollen im Frontend abbilden
 const ROLE_FROM_API: Record<ApiRole, Role> = {
@@ -40,5 +45,29 @@ export function toVacation(a: ApiAbsence): Vacation {
     end: a.end_date,
     note: a.title ?? '',
     status: a.status,
+  }
+}
+
+/**
+ * Wandelt die Antwort von GET /statistics in die Statistik des Frontends um.
+ * Die Tage je Monat liefert die API nur für die Übersicht der Fakultät. Fehlt ein Monat, ist es 0.
+ */
+export function toStatistics(r: ApiStatistics): Statistics {
+  return {
+    year: r.year,
+    users: r.users.map((u) => {
+      const byMonth = Array<number>(12).fill(0)
+      for (const m of u.days_by_month ?? []) {
+        if (m.month >= 1 && m.month <= 12) byMonth[m.month - 1] = m.days
+      }
+      return {
+        userId: u.user_id,
+        entitlement: u.entitlement_days,
+        used: u.used_days,
+        remaining: u.remaining_days,
+        overplanned: u.overplanned,
+        byMonth,
+      }
+    }),
   }
 }
