@@ -31,16 +31,28 @@ export const useVacationsStore = defineStore('vacations', () => {
   }
 
   /**
-   * Personen für die Namen im Kalender.
-   * OFFEN: Die API hat keine Liste aller Benutzer, nur die Suche (nur Sekretariat und Dekan).
-   * Für Professoren schlägt das im Echtbetrieb fehl, die Namen bleiben dann leer. Mit dem Backend klären.
+   * Bekannte Personen für Namen und Personenauswahl. Die API hat keine Liste aller Benutzer, nur die Suche
+   * (GET /users?search=, mindestens ein Zeichen, nur Sekretariat und Dekan). Deshalb sind hier nur die angemeldete
+   * Person und die Treffer bisheriger Suchen bekannt. Ein Eintrag mit derselben ID wird ersetzt.
+   * OFFEN: Für die Namen anderer im Kalender fehlt noch ein Weg (zum Beispiel der Name in der Antwort von GET /absences).
    */
-  async function loadUsers() {
+  function rememberUsers(list: User[]) {
+    const ids = new Set(list.map((u) => u.id))
+    users.value = [...users.value.filter((u) => !ids.has(u.id)), ...list]
+  }
+
+  /**
+   * Sucht Personen nach Vor- oder Nachname und merkt sich die Treffer, damit die Personenauswahl sie anbietet
+   * und ihre Namen bekannt sind. Ohne Suchtext fragt der Store das Backend nicht (es verlangt mindestens ein Zeichen).
+   * Ein Fehler (zum Beispiel 403 für Professoren) bleibt ohne Folgen, die Vorschläge ändern sich dann nicht.
+   */
+  async function searchUsers(search: string) {
+    const term = search.trim()
+    if (!term) return
     try {
-      users.value = await userService.searchUsers('')
+      rememberUsers(await userService.searchUsers(term))
     } catch (e) {
       console.error(e)
-      users.value = []
     }
   }
 
@@ -146,7 +158,7 @@ export const useVacationsStore = defineStore('vacations', () => {
 
   return {
     users, vacations, holidays, pending, visible,
-    userOf, nameOf, ensureHolidays, loadUsers, loadRange, loadPending, findOverlap, add, update, remove,
+    userOf, nameOf, ensureHolidays, rememberUsers, searchUsers, loadRange, loadPending, findOverlap, add, update, remove,
     approve, reject, approveAll,
   }
 })

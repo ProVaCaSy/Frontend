@@ -62,6 +62,7 @@ async function load(range: Range) {
         :ranges="form.ranges"
         :find-clash="findOverlap"
         :save="saveAndRefresh"
+        @search="store.searchUsers"
         @done="close"
       />
     </Modal>

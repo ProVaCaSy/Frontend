@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AbsenceForm from '@/components/AbsenceForm.vue'
 import { MOCK_USERS } from '@/mocks/users'
 import { ConflictError } from '@/services/errors'
@@ -207,6 +207,34 @@ describe('AbsenceForm', () => {
       await buttons(wrapper, 'Abbrechen')[0]!.trigger('click')
       expect(wrapper.emitted('done')).toHaveLength(1)
       expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Personensuche (Sekretariat, Dekanat)', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it('meldet den getippten Suchtext nach außen, damit die Seite beim Backend sucht', async () => {
+      const { wrapper } = mountForm({ user: sekretariat })
+      await wrapper.get('[aria-label=Person]').setValue('web')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(wrapper.emitted('search')).toEqual([['web']])
+    })
+
+    it('bietet Personen an, die nach einer Suche in users ankommen', async () => {
+      const { wrapper } = mountForm({ user: sekretariat })
+      const before = wrapper.findAll('datalist option').length
+      const neu = { ...jonas, id: 'neu', name: 'Nora Neu', email: 'nora@firma.de' }
+      await wrapper.setProps({ users: [...MOCK_USERS, neu] })
+      expect(wrapper.findAll('datalist option')).toHaveLength(before + 1)
+      expect(wrapper.find('datalist').html()).toContain('Nora Neu (nora@firma.de)')
+    })
+
+    it('zeigt dem Professor keine Personenauswahl und meldet nichts', async () => {
+      const { wrapper } = mountForm()
+      expect(wrapper.find('[aria-label=Person]').exists()).toBe(false)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(wrapper.emitted('search')).toBeUndefined()
     })
   })
 

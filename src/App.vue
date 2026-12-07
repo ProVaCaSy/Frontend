@@ -13,13 +13,15 @@ const store = useVacationsStore()
 // Rahmen mit Menü nur für angemeldete Nutzer mit Rolle, sonst nur die Seite (Startseite oder Landing Page)
 const ready = computed(() => auth.authenticated && !!auth.role && !!auth.user)
 
-// Personen für die Namen laden, sobald ein Benutzer mit Rolle angemeldet ist. Die Abwesenheiten lädt der Kalender.
+// Bekannte Personen eintragen, sobald ein Benutzer mit Rolle angemeldet ist: die angemeldete Person und im Mock-Modus
+// alle Beispielpersonen (nur dort ist loginOptions gefüllt). Eine Liste aller Benutzer gibt es im Backend nicht.
+// Die Abwesenheiten lädt der Kalender.
 // Das Dekanat braucht die offenen Anträge schon jetzt, denn der Zähler im Menü zeigt sie auf jeder Seite.
 watch(
   ready,
   (ok) => {
     if (!ok) return
-    store.loadUsers()
+    if (auth.user) store.rememberUsers([auth.user, ...auth.loginOptions])
     if (auth.hasRole(ROLES.DEKAN)) store.loadPending().catch((e) => console.error(e))
   },
   { immediate: true },

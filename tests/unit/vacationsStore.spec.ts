@@ -43,29 +43,71 @@ beforeEach(() => {
 
 describe('vacations-Store', () => {
   describe('Personen', () => {
-    it('lädt die Personen über die Suche mit leerem Begriff', async () => {
-      userService.searchUsers.mockResolvedValue([anna])
-      const store = useVacationsStore()
-      await store.loadUsers()
-      expect(userService.searchUsers).toHaveBeenCalledExactlyOnceWith('')
-      expect(store.users).toEqual([anna])
+    const jonas: User = { ...anna, id: 'u2', name: 'Jonas Weber', email: 'j@b.de' }
+
+    it('ist zu Beginn leer', () => {
+      expect(useVacationsStore().users).toEqual([])
     })
 
-    it('liefert den Namen zu einer ID, sonst einen Strich', async () => {
-      userService.searchUsers.mockResolvedValue([anna])
-      const store = useVacationsStore()
-      await store.loadUsers()
-      expect(store.nameOf('u1')).toBe('Anna Becker')
-      expect(store.nameOf('unbekannt')).toBe('—')
-      expect(store.userOf('u1')).toEqual(anna)
-      expect(store.userOf('unbekannt')).toBeUndefined()
+    describe('rememberUsers', () => {
+      it('merkt sich Personen', () => {
+        const store = useVacationsStore()
+        store.rememberUsers([anna, jonas])
+        expect(store.users).toEqual([anna, jonas])
+      })
+
+      it('ersetzt eine bekannte Person mit gleicher ID, statt sie doppelt zu führen', () => {
+        const store = useVacationsStore()
+        store.rememberUsers([anna])
+        store.rememberUsers([{ ...anna, name: 'Anna Neu' }, jonas])
+        expect(store.users.map((u) => u.name).sort()).toEqual(['Anna Neu', 'Jonas Weber'])
+      })
+
+      it('behält bisherige Personen, wenn weitere dazukommen', () => {
+        const store = useVacationsStore()
+        store.rememberUsers([anna])
+        store.rememberUsers([jonas])
+        expect(store.users).toHaveLength(2)
+      })
+
+      it('liefert den Namen zu einer ID, sonst einen Strich', () => {
+        const store = useVacationsStore()
+        store.rememberUsers([anna])
+        expect(store.nameOf('u1')).toBe('Anna Becker')
+        expect(store.nameOf('unbekannt')).toBe('—')
+        expect(store.userOf('u1')).toEqual(anna)
+        expect(store.userOf('unbekannt')).toBeUndefined()
+      })
     })
 
-    it('bleibt leer, wenn die Suche fehlschlägt (zum Beispiel 403 für Professoren)', async () => {
-      userService.searchUsers.mockRejectedValue(new Error('403'))
-      const store = useVacationsStore()
-      await store.loadUsers()
-      expect(store.users).toEqual([])
+    describe('searchUsers', () => {
+      it('sucht beim Backend und merkt sich die Treffer', async () => {
+        userService.searchUsers.mockResolvedValue([jonas])
+        const store = useVacationsStore()
+        store.rememberUsers([anna])
+        await store.searchUsers('jon')
+        expect(userService.searchUsers).toHaveBeenCalledExactlyOnceWith('jon')
+        expect(store.users).toEqual([anna, jonas])
+      })
+
+      it('schneidet Leerzeichen am Rand ab', async () => {
+        userService.searchUsers.mockResolvedValue([])
+        await useVacationsStore().searchUsers('  jon ')
+        expect(userService.searchUsers).toHaveBeenCalledWith('jon')
+      })
+
+      it.each(['', '   '])('fragt bei leerem Suchtext "%s" das Backend nicht (es verlangt mindestens ein Zeichen)', async (text) => {
+        await useVacationsStore().searchUsers(text)
+        expect(userService.searchUsers).not.toHaveBeenCalled()
+      })
+
+      it('behält bei einem Fehler (zum Beispiel 403) die bekannten Personen und wirft nicht', async () => {
+        userService.searchUsers.mockRejectedValue(new Error('403'))
+        const store = useVacationsStore()
+        store.rememberUsers([anna])
+        await expect(store.searchUsers('jon')).resolves.toBeUndefined()
+        expect(store.users).toEqual([anna])
+      })
     })
   })
 

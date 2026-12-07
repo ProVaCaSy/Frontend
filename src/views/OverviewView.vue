@@ -111,7 +111,7 @@ const label = 'mb-1.5 block text-xs text-fg/70'
     <VacationTable v-if="auth.user" :rows="rows" :users="store.users" :user="auth.user" :show-person="admin" @edit="(v) => open({ edit: v })" @remove="remove" />
 
     <Modal v-if="form && auth.user" title="Abwesenheit bearbeiten" @close="close">
-      <AbsenceForm :user="auth.user" :users="store.users" :edit="form.edit" :find-clash="findOverlap" :save="save" @done="close" />
+      <AbsenceForm :user="auth.user" :users="store.users" :edit="form.edit" :find-clash="findOverlap" :save="save" @search="store.searchUsers" @done="close" />
     </Modal>
   </section>
 </template>

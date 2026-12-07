@@ -18,7 +18,7 @@ const props = defineProps<{
   // Speichert einen Eintrag über das Backend. Wirft bei einem Fehler, zum Beispiel ConflictError bei 409.
   save: (draft: Draft, id?: string) => Promise<void>
 }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; search: [text: string] }>()
 
 const { workdays } = useHolidays()
 const uid = useId()
@@ -29,9 +29,10 @@ let itemKey = 0
 const newItem = (r?: Range): Item => ({ key: ++itemKey, start: r?.start ?? '', end: r?.end ?? '', note: '' })
 
 const admin = isAdmin(props.user)
-const staff = selectableUsers(props.user, props.users)
+// Ein computed, denn Suchtreffer kommen nachträglich in props.users hinzu
+const staff = computed(() => selectableUsers(props.user, props.users))
 // Sekretariat trägt nur für andere ein, alle anderen zunächst für sich selbst
-const userId = ref(props.edit?.userId ?? (props.user.role === 'sekretariat' ? (staff[0]?.id ?? props.user.id) : props.user.id))
+const userId = ref(props.edit?.userId ?? (props.user.role === 'sekretariat' ? (staff.value[0]?.id ?? props.user.id) : props.user.id))
 
 /** Beim Bearbeiten der Eintrag selbst, sonst die vorbelegten Zeiträume (Kalenderauswahl) oder ein leerer Eintrag. */
 function initialItems(): Item[] {
@@ -100,7 +101,7 @@ const fieldId = (it: Item, name: string) => `${uid}-${name}-${it.key}`
   <form class="space-y-4" novalidate @submit.prevent="submit" @input="msg = ''">
     <div v-if="admin">
       <label :for="`${uid}-person`" class="mb-1.5 block text-xs text-fg/70">Person</label>
-      <PersonPicker :id="`${uid}-person`" v-model="userId" :users="staff" />
+      <PersonPicker :id="`${uid}-person`" v-model="userId" :users="staff" @search="(text) => emit('search', text)" />
     </div>
 
     <div class="-mx-1 max-h-[55vh] space-y-3 overflow-y-auto px-1">

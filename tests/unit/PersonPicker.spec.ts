@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { h } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PersonPicker from '@/components/PersonPicker.vue'
 import { MOCK_USERS } from '@/mocks/users'
 import type { User } from '@/types'
@@ -180,6 +180,69 @@ describe('PersonPicker', () => {
       const w = mountPicker({ users: [] })
       await input(w).setValue('Anna')
       expect(input(w).attributes('aria-invalid')).toBe('true')
+    })
+  })
+
+  describe('Suche beim Tippen', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+    const searches = (w: Picker) => w.emitted('search')
+
+    it('meldet den Text erst nach einer kurzen Pause, nicht bei jeder Taste', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('j')
+      await vi.advanceTimersByTimeAsync(100)
+      await input(w).setValue('jo')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(searches(w)).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(250)
+      expect(searches(w)).toEqual([['jo']])
+    })
+
+    it('schneidet Leerzeichen am Rand ab', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('  jon ')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(searches(w)).toEqual([['jon']])
+    })
+
+    it('sucht schon ab einem Zeichen, denn das Backend verlangt mindestens eines', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('a')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(searches(w)).toEqual([['a']])
+    })
+
+    it('sucht nicht bei leerem Feld und nicht, wenn das Feld geleert wird', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('jon')
+      await input(w).setValue('')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(searches(w)).toBeUndefined()
+    })
+
+    it('sucht nicht, wenn die Person schon eindeutig gewählt ist', async () => {
+      const w = mountPicker()
+      await input(w).setValue('Anna Becker (anna@firma.de)')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(searches(w)).toBeUndefined()
+    })
+
+    it('bietet Suchtreffer an, sobald sie in users ankommen, und wählt sie bei einem vollen Eintrag', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('Jonas Weber (jonas@firma.de)')
+      expect(emitted(w)).toBeUndefined()
+      await w.setProps({ users: [jonas] })
+      await input(w).setValue('Jonas Weber (jonas@firma.de)')
+      expect(emitted(w)).toEqual([[jonas.id]])
+    })
+
+    it('meldet nach dem Entfernen des Felds nichts mehr', async () => {
+      const w = mountPicker({ users: [] })
+      await input(w).setValue('jon')
+      w.unmount()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(searches(w)).toBeUndefined()
     })
   })
 })
