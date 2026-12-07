@@ -120,7 +120,7 @@ describe('App', () => {
 
     it('zeigt dem Dekanat die Zahl der offenen Anträge im Menü', async () => {
       const { wrapper, pinia } = await mountAt('/calendar', 'dekan')
-      useVacationsStore(pinia).add({ userId: 'u2', start: '2026-10-05', end: '2026-10-06', note: '' }, AbsenceStatus.Open)
+      useVacationsStore(pinia).vacations = [{ id: 'x1', userId: 'u2', start: '2026-10-05', end: '2026-10-06', note: '', status: AbsenceStatus.Open }]
       await flushPromises()
       expect(wrapper.get('[data-testid=nav-pending]').text()).toBe('1')
     })

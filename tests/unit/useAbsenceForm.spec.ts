@@ -9,7 +9,7 @@ import type { Draft, User, Vacation } from '@/types'
 const { authService, userService, vacationService } = vi.hoisted(() => ({
   authService: { init: vi.fn(), login: vi.fn(), logout: vi.fn(), getToken: vi.fn(), loginOptions: [] },
   userService: { getMe: vi.fn(), searchUsers: vi.fn() },
-  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn() },
+  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn(), createVacation: vi.fn(), updateVacation: vi.fn() },
 }))
 vi.mock('@/services', () => ({ authService, userService, vacationService }))
 
@@ -57,25 +57,30 @@ describe('useAbsenceForm', () => {
   })
 
   describe('save', () => {
-    it('legt einen eigenen Eintrag als offen an', () => {
+    const saved = (extra: Partial<Vacation> = {}): Vacation => ({ id: '9', userId: 'u1', start: '2026-10-05', end: '2026-10-07', note: 'Test', status: AbsenceStatus.Open, ...extra })
+
+    it('legt einen neuen Eintrag über das Backend an und übernimmt dessen Status', async () => {
+      vacationService.createVacation.mockResolvedValue(saved({ status: AbsenceStatus.Approved }))
       const store = useVacationsStore()
-      useAbsenceForm().save(draftFor('u1'))
-      expect(store.vacations).toHaveLength(1)
-      expect(store.vacations[0]!.status).toBe(AbsenceStatus.Open)
+      await useAbsenceForm().save(draftFor('u2'))
+      expect(vacationService.createVacation).toHaveBeenCalledExactlyOnceWith(draftFor('u2'))
+      expect(store.vacations).toEqual([saved({ status: AbsenceStatus.Approved })])
     })
 
-    it('legt einen Eintrag für eine andere Person sofort als genehmigt an (Sekretariat, Dekanat)', () => {
+    it('ändert einen vorhandenen Eintrag, wenn eine ID angegeben ist, ohne neuen anzulegen', async () => {
+      vacationService.updateVacation.mockResolvedValue(saved({ id: '5', note: 'neu' }))
       const store = useVacationsStore()
-      useAbsenceForm().save(draftFor('u2'))
-      expect(store.vacations[0]).toMatchObject({ userId: 'u2', status: AbsenceStatus.Approved })
+      store.vacations = [saved({ id: '5', note: 'alt' })]
+      await useAbsenceForm().save({ ...draftFor('u1'), note: 'neu' }, '5')
+      expect(vacationService.createVacation).not.toHaveBeenCalled()
+      expect(store.vacations).toHaveLength(1)
+      expect(store.vacations[0]).toMatchObject({ id: '5', note: 'neu' })
     })
 
-    it('ändert einen vorhandenen Eintrag, wenn eine ID angegeben ist, ohne neuen anzulegen', () => {
-      const store = useVacationsStore()
-      store.vacations = [{ id: '5', userId: 'u1', start: '2026-10-05', end: '2026-10-07', note: 'alt', status: AbsenceStatus.Open }]
-      useAbsenceForm().save({ ...draftFor('u1'), note: 'neu' }, '5')
-      expect(store.vacations).toHaveLength(1)
-      expect(store.vacations[0]).toMatchObject({ id: '5', note: 'neu', status: AbsenceStatus.Open })
+    it('reicht einen Fehler des Backends an das Formular weiter', async () => {
+      vacationService.createVacation.mockRejectedValue(new Error('409'))
+      await expect(useAbsenceForm().save(draftFor('u1'))).rejects.toThrow('409')
+      expect(useVacationsStore().vacations).toEqual([])
     })
   })
 

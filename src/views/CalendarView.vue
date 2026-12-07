@@ -16,6 +16,12 @@ const statistics = useStatisticsStore()
 onMounted(() => statistics.load())
 const { form, open, close, save, findOverlap } = useAbsenceForm()
 
+// Nach dem Speichern ändert sich der Resturlaub, deshalb wird die Statistik neu geladen
+async function saveAndRefresh(...args: Parameters<typeof save>) {
+  await save(...args)
+  void statistics.load()
+}
+
 // Die API liefert Abwesenheiten nur für einen Zeitraum. Der Kalender meldet, welcher gerade sichtbar ist.
 const loadError = ref('')
 async function load(range: Range) {
@@ -55,7 +61,7 @@ async function load(range: Range) {
         :edit="form.edit"
         :ranges="form.ranges"
         :find-clash="findOverlap"
-        @save="save"
+        :save="saveAndRefresh"
         @done="close"
       />
     </Modal>

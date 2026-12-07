@@ -3,15 +3,16 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TeamKalender from '@/components/TeamKalender.vue'
 import { MOCK_USERS } from '@/mocks/users'
+import { ConflictError } from '@/services/errors'
 import { AbsenceStatus } from '@/services/generated'
 import { useAuthStore } from '@/stores/auth'
 import { useVacationsStore } from '@/stores/vacations'
 import CalendarView from '@/views/CalendarView.vue'
-import type { Range, User, Vacation, VacationBalance } from '@/types'
+import type { Draft, Range, User, Vacation, VacationBalance } from '@/types'
 
 const { userService, vacationService, statisticsService } = vi.hoisted(() => ({
   userService: { getMe: vi.fn(), searchUsers: vi.fn() },
-  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn() },
+  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn(), createVacation: vi.fn(), updateVacation: vi.fn() },
   statisticsService: { getStatistics: vi.fn() },
 }))
 vi.mock('@/services', () => ({ authService: { loginOptions: [] }, userService, vacationService, statisticsService }))
@@ -45,7 +46,11 @@ const vac = (id: string, start: string, end: string, extra: Partial<Vacation> = 
 })
 const month: Range = { start: '2026-10-01', end: '2026-10-31' }
 
+let signedIn: string | undefined
+const currentUserId = () => signedIn
+
 function mountView(user: User | null = professor) {
+  signedIn = user?.id
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore(pinia)
@@ -70,6 +75,12 @@ beforeEach(() => {
   vacationService.getVacations.mockResolvedValue([])
   vacationService.getPublicHolidays.mockResolvedValue([])
   statisticsService.getStatistics.mockResolvedValue({ year: 2026, users: [] })
+  // Das Backend legt an und bestimmt den Status: eigener Eintrag OPEN, Eintrag für andere APPROVED
+  vacationService.createVacation.mockImplementation(async (d: Draft) => ({
+    ...d,
+    id: '77',
+    status: d.userId === currentUserId() ? AbsenceStatus.Open : AbsenceStatus.Approved,
+  }))
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -315,6 +326,49 @@ describe('CalendarView', () => {
       await v.wrapper.get('form').trigger('submit')
       await flushPromises()
       expect(v.store.vacations[0]).toMatchObject({ userId: professor.id, status: 'APPROVED' })
+    })
+
+    it('schickt die Eingabe an das Backend und übernimmt dessen Status', async () => {
+      const v = mountView(professor)
+      v.kalender().vm.$emit('add', [{ start: '2026-10-05', end: '2026-10-07' }])
+      await flushPromises()
+      await v.wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(vacationService.createVacation).toHaveBeenCalledExactlyOnceWith({ userId: professor.id, start: '2026-10-05', end: '2026-10-07', note: '' })
+    })
+
+    it('lässt den Dialog bei einem Konflikt des Backends offen und zeigt dessen Text', async () => {
+      vacationService.createVacation.mockRejectedValue(new ConflictError('Überschneidung mit Eintrag 12'))
+      const v = mountView()
+      v.kalender().vm.$emit('add', [{ start: '2026-10-05', end: '2026-10-07' }])
+      await flushPromises()
+      await v.wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(dialog(v).exists()).toBe(true)
+      expect(v.wrapper.get('[role=alert]').text()).toContain('Überschneidung mit Eintrag 12')
+      expect(v.store.vacations).toEqual([])
+    })
+
+    it('lädt nach dem Speichern die Statistik neu, denn der Resturlaub ändert sich', async () => {
+      const v = mountView()
+      await flushPromises()
+      expect(statisticsService.getStatistics).toHaveBeenCalledTimes(1)
+      v.kalender().vm.$emit('add', [{ start: '2026-10-05', end: '2026-10-07' }])
+      await flushPromises()
+      await v.wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(statisticsService.getStatistics).toHaveBeenCalledTimes(2)
+    })
+
+    it('lädt die Statistik nicht neu, wenn das Speichern fehlschlägt', async () => {
+      vacationService.createVacation.mockRejectedValue(new Error('500'))
+      const v = mountView()
+      await flushPromises()
+      v.kalender().vm.$emit('add', [{ start: '2026-10-05', end: '2026-10-07' }])
+      await flushPromises()
+      await v.wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(statisticsService.getStatistics).toHaveBeenCalledTimes(1)
     })
 
     it('zeigt dem Professor keine Personenauswahl', async () => {

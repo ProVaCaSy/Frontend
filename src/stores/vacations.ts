@@ -11,7 +11,6 @@ export const useVacationsStore = defineStore('vacations', () => {
   const vacations = ref<Vacation[]>([])
   const holidays = ref<Record<string, string>>({}) // Datum -> Name
   const loadedYears = new Set<number>()
-  let nextId = 1000 // nur für den Mock-Betrieb, im echten Betrieb vergibt das Backend die ID
 
   const userOf = (id: string) => users.value.find((u) => u.id === id)
   const nameOf = (id: string) => userOf(id)?.name ?? '—'
@@ -75,17 +74,25 @@ export const useVacationsStore = defineStore('vacations', () => {
     )
   }
 
-  // Die folgenden Aktionen ändern vorerst nur den lokalen Zustand.
-  // TODO: durch Aufrufe der Services (POST/PUT/DELETE) ersetzen, sobald die Schnittstelle sie anbietet.
-  function add(d: Draft, status: Status) {
-    vacations.value.push({ ...d, id: String(nextId++), status })
+  /**
+   * Legt eine Abwesenheit im Backend an und nimmt die Antwort auf. ID und Status bestimmt das Backend.
+   * Fehler (zum Beispiel ConflictError bei 409) gehen an den Aufrufer, der Zustand bleibt dann unverändert.
+   */
+  async function add(d: Draft) {
+    const created = await vacationService.createVacation(d)
+    vacations.value.push(created)
+    return created
   }
-  function update(id: string, d: Draft) {
-    vacations.value = vacations.value.map((v) => (v.id === id ? { ...v, ...d } : v))
+  async function update(id: string, d: Draft) {
+    const updated = await vacationService.updateVacation(id, d)
+    vacations.value = vacations.value.map((v) => (v.id === id ? updated : v))
+    return updated
   }
-  function remove(id: string) {
+  async function remove(id: string) {
+    await vacationService.deleteVacation(id)
     vacations.value = vacations.value.filter((v) => v.id !== id)
   }
+  // TODO: Genehmigen und Ablehnen gehen mit der Seite "Anträge" ans Backend (POST /absences/{id}/approve und /reject).
   function setStatus(id: string, status: Status) {
     vacations.value = vacations.value.map((v) => (v.id === id ? { ...v, status } : v))
   }

@@ -6,7 +6,13 @@ import type { Draft, User, Vacation } from '@/types'
 
 const { userService, vacationService } = vi.hoisted(() => ({
   userService: { getMe: vi.fn(), searchUsers: vi.fn() },
-  vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn() },
+  vacationService: {
+    getVacations: vi.fn(),
+    getPublicHolidays: vi.fn(),
+    createVacation: vi.fn(),
+    updateVacation: vi.fn(),
+    deleteVacation: vi.fn(),
+  },
 }))
 vi.mock('@/services', () => ({ userService, vacationService }))
 
@@ -189,32 +195,76 @@ describe('vacations-Store', () => {
     })
   })
 
-  describe('lokale Änderungen', () => {
-    it('add legt einen Eintrag mit neuer ID und dem Status an', () => {
-      const store = useVacationsStore()
-      store.add(draft, Open)
-      store.add({ ...draft, start: '2026-11-02', end: '2026-11-03' }, Approved)
-      expect(store.vacations).toHaveLength(2)
-      expect(store.vacations[0]).toMatchObject({ userId: 'u1', note: 'Test', status: 'OPEN' })
-      expect(store.vacations[0]!.id).not.toBe(store.vacations[1]!.id)
+  describe('Schreiben über das Backend', () => {
+    describe('add', () => {
+      it('legt den Eintrag im Backend an und übernimmt die Antwort mit ID und Status', async () => {
+        vacationService.createVacation.mockResolvedValue(vac('42', '2026-10-05', '2026-10-07', { status: Open }))
+        const store = useVacationsStore()
+        const created = await store.add(draft)
+        expect(vacationService.createVacation).toHaveBeenCalledExactlyOnceWith(draft)
+        expect(created.id).toBe('42')
+        expect(store.vacations).toEqual([vac('42', '2026-10-05', '2026-10-07', { status: Open })])
+      })
+
+      it('hängt an die bestehenden Einträge an', async () => {
+        vacationService.createVacation.mockResolvedValue(vac('2', '2026-11-02', '2026-11-03'))
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09')]
+        await store.add(draft)
+        expect(store.vacations.map((v) => v.id)).toEqual(['1', '2'])
+      })
+
+      it('lässt bei einem Fehler den Zustand unverändert und reicht den Fehler weiter', async () => {
+        vacationService.createVacation.mockRejectedValue(new Error('409'))
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09')]
+        await expect(store.add(draft)).rejects.toThrow('409')
+        expect(store.vacations.map((v) => v.id)).toEqual(['1'])
+      })
     })
 
-    it('update ändert nur den gewählten Eintrag, aber nicht den Status', () => {
-      const store = useVacationsStore()
-      store.vacations = [vac('1', '2026-10-05', '2026-10-09'), vac('2', '2026-11-02', '2026-11-03')]
-      store.update('1', { ...draft, note: 'geändert' })
-      expect(store.vacations[0]).toMatchObject({ id: '1', note: 'geändert', status: 'APPROVED' })
-      expect(store.vacations[1]!.note).toBe('')
+    describe('update', () => {
+      it('ändert im Backend und ersetzt nur den gewählten Eintrag durch die Antwort', async () => {
+        vacationService.updateVacation.mockResolvedValue(vac('1', '2026-10-05', '2026-10-09', { note: 'geändert' }))
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09'), vac('2', '2026-11-02', '2026-11-03')]
+        await store.update('1', { ...draft, note: 'geändert' })
+        expect(vacationService.updateVacation).toHaveBeenCalledExactlyOnceWith('1', { ...draft, note: 'geändert' })
+        expect(store.vacations[0]!.note).toBe('geändert')
+        expect(store.vacations[1]!.note).toBe('')
+      })
+
+      it('lässt bei einem Fehler den alten Eintrag stehen', async () => {
+        vacationService.updateVacation.mockRejectedValue(new Error('409'))
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09', { note: 'alt' })]
+        await expect(store.update('1', draft)).rejects.toThrow('409')
+        expect(store.vacations[0]!.note).toBe('alt')
+      })
     })
 
-    it('remove löscht den gewählten Eintrag', () => {
-      const store = useVacationsStore()
-      store.vacations = [vac('1', '2026-10-05', '2026-10-09'), vac('2', '2026-11-02', '2026-11-03')]
-      store.remove('1')
-      expect(store.vacations.map((v) => v.id)).toEqual(['2'])
-    })
+    describe('remove', () => {
+      it('löscht im Backend und danach lokal', async () => {
+        vacationService.deleteVacation.mockResolvedValue(undefined)
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09'), vac('2', '2026-11-02', '2026-11-03')]
+        await store.remove('1')
+        expect(vacationService.deleteVacation).toHaveBeenCalledExactlyOnceWith('1')
+        expect(store.vacations.map((v) => v.id)).toEqual(['2'])
+      })
 
-    it('setStatus ändert nur den Status des gewählten Eintrags', () => {
+      it('behält den Eintrag, wenn das Backend das Löschen ablehnt', async () => {
+        vacationService.deleteVacation.mockRejectedValue(new Error('403'))
+        const store = useVacationsStore()
+        store.vacations = [vac('1', '2026-10-05', '2026-10-09')]
+        await expect(store.remove('1')).rejects.toThrow('403')
+        expect(store.vacations).toHaveLength(1)
+      })
+    })
+  })
+
+  describe('setStatus (vorerst nur lokal)', () => {
+    it('ändert nur den Status des gewählten Eintrags', () => {
       const store = useVacationsStore()
       store.vacations = [vac('1', '2026-10-05', '2026-10-09', { status: Open }), vac('2', '2026-11-02', '2026-11-03')]
       store.setStatus('1', Approved)
