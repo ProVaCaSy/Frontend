@@ -12,6 +12,9 @@ const { userService, vacationService } = vi.hoisted(() => ({
     createVacation: vi.fn(),
     updateVacation: vi.fn(),
     deleteVacation: vi.fn(),
+    approveVacation: vi.fn(),
+    rejectVacation: vi.fn(),
+    approveAllVacations: vi.fn(),
   },
 }))
 vi.mock('@/services', () => ({ userService, vacationService }))
@@ -263,12 +266,140 @@ describe('vacations-Store', () => {
     })
   })
 
-  describe('setStatus (vorerst nur lokal)', () => {
-    it('ändert nur den Status des gewählten Eintrags', () => {
+  describe('Entscheiden (Dekanat)', () => {
+    const list = () => [
+      vac('1', '2026-10-05', '2026-10-09', { status: Open }),
+      vac('2', '2026-11-02', '2026-11-03', { status: Open }),
+      vac('3', '2026-12-01', '2026-12-02', { status: Approved }),
+    ]
+
+    describe('approve', () => {
+      it('genehmigt im Backend und übernimmt die Antwort nur für diesen Eintrag', async () => {
+        vacationService.approveVacation.mockResolvedValue(vac('1', '2026-10-05', '2026-10-09', { status: Approved }))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await store.approve('1')
+        expect(vacationService.approveVacation).toHaveBeenCalledExactlyOnceWith('1')
+        expect(store.vacations.map((v) => v.status)).toEqual([Approved, Open, Approved])
+      })
+
+      it('verkleinert den Zähler der offenen Anträge', async () => {
+        vacationService.approveVacation.mockResolvedValue(vac('1', '2026-10-05', '2026-10-09', { status: Approved }))
+        const store = useVacationsStore()
+        store.vacations = list()
+        expect(store.pending).toHaveLength(2)
+        await store.approve('1')
+        expect(store.pending).toHaveLength(1)
+      })
+
+      it('lässt bei einem Konflikt den Zustand unverändert und reicht den Fehler weiter', async () => {
+        vacationService.approveVacation.mockRejectedValue(new Error('409'))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await expect(store.approve('1')).rejects.toThrow('409')
+        expect(store.vacations.map((v) => v.status)).toEqual([Open, Open, Approved])
+      })
+    })
+
+    describe('reject', () => {
+      it('lehnt im Backend ab und übernimmt die Antwort', async () => {
+        vacationService.rejectVacation.mockResolvedValue(vac('3', '2026-12-01', '2026-12-02', { status: Rejected }))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await store.reject('3') // auch ein genehmigter Eintrag lässt sich nachträglich ablehnen
+        expect(vacationService.rejectVacation).toHaveBeenCalledExactlyOnceWith('3')
+        expect(store.vacations[2]!.status).toBe(Rejected)
+      })
+
+      it('nimmt den abgelehnten Eintrag aus dem Kalender (visible)', async () => {
+        vacationService.rejectVacation.mockResolvedValue(vac('1', '2026-10-05', '2026-10-09', { status: Rejected }))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await store.reject('1')
+        expect(store.visible.map((v) => v.id)).toEqual(['2', '3'])
+      })
+
+      it('lässt bei einem Fehler den Zustand unverändert', async () => {
+        vacationService.rejectVacation.mockRejectedValue(new Error('403'))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await expect(store.reject('1')).rejects.toThrow('403')
+        expect(store.vacations[0]!.status).toBe(Open)
+      })
+    })
+
+    describe('approveAll', () => {
+      it('übernimmt alle vom Backend genehmigten Einträge und liefert sie', async () => {
+        const approved = [vac('1', '2026-10-05', '2026-10-09', { status: Approved }), vac('2', '2026-11-02', '2026-11-03', { status: Approved })]
+        vacationService.approveAllVacations.mockResolvedValue(approved)
+        const store = useVacationsStore()
+        store.vacations = list()
+        expect(await store.approveAll()).toEqual(approved)
+        expect(store.vacations.map((v) => v.status)).toEqual([Approved, Approved, Approved])
+        expect(store.pending).toHaveLength(0)
+      })
+
+      it('lässt bei einem Fehler alles offen', async () => {
+        vacationService.approveAllVacations.mockRejectedValue(new Error('500'))
+        const store = useVacationsStore()
+        store.vacations = list()
+        await expect(store.approveAll()).rejects.toThrow('500')
+        expect(store.pending).toHaveLength(2)
+      })
+    })
+  })
+
+  describe('loadPending', () => {
+    const year = new Date().getFullYear()
+    const inYear = (m: string, d1: string, d2: string = d1) => [`${year}-${m}-${d1}`, `${year}-${m}-${d2}`] as const
+
+    it('fragt offene Anträge für ein weites Fenster vom Vorjahr bis zum nächsten Jahr ab', async () => {
+      await useVacationsStore().loadPending()
+      expect(vacationService.getVacations).toHaveBeenCalledExactlyOnceWith({ start: `${year - 1}-01-01`, end: `${year + 1}-12-31` }, 'OPEN')
+    })
+
+    it('nimmt die Anträge auf und zählt sie', async () => {
+      vacationService.getVacations.mockResolvedValue([vac('1', ...inYear('10', '05', '09'), { status: Open })])
       const store = useVacationsStore()
-      store.vacations = [vac('1', '2026-10-05', '2026-10-09', { status: Open }), vac('2', '2026-11-02', '2026-11-03')]
-      store.setStatus('1', Approved)
-      expect(store.vacations.map((v) => v.status)).toEqual(['APPROVED', 'APPROVED'])
+      await store.loadPending()
+      expect(store.pending.map((v) => v.id)).toEqual(['1'])
+    })
+
+    it('ersetzt bekannte Einträge mit gleicher ID und behält andere genehmigte', async () => {
+      const store = useVacationsStore()
+      store.vacations = [vac('1', ...inYear('10', '05', '09'), { status: Open, note: 'alt' }), vac('9', ...inYear('10', '12', '13'), { status: Approved })]
+      vacationService.getVacations.mockResolvedValue([vac('1', ...inYear('10', '05', '09'), { status: Open, note: 'neu' })])
+      await store.loadPending()
+      expect(store.vacations.map((v) => [v.id, v.note])).toEqual([['9', ''], ['1', 'neu']])
+    })
+
+    it('entfernt lokal offene Anträge, die das Backend nicht mehr als offen liefert (anderswo entschieden)', async () => {
+      const store = useVacationsStore()
+      store.vacations = [vac('1', ...inYear('10', '05', '09'), { status: Open }), vac('2', ...inYear('11', '02', '03'), { status: Open })]
+      vacationService.getVacations.mockResolvedValue([vac('2', ...inYear('11', '02', '03'), { status: Open })])
+      await store.loadPending()
+      expect(store.vacations.map((v) => v.id)).toEqual(['2'])
+    })
+
+    it('lässt offene Anträge außerhalb des Fensters stehen', async () => {
+      const store = useVacationsStore()
+      store.vacations = [vac('1', `${year + 5}-01-05`, `${year + 5}-01-06`, { status: Open })]
+      await store.loadPending()
+      expect(store.vacations.map((v) => v.id)).toEqual(['1'])
+    })
+
+    it('lädt die Feiertage der betroffenen Jahre', async () => {
+      vacationService.getVacations.mockResolvedValue([vac('1', ...inYear('10', '05', '09'), { status: Open })])
+      await useVacationsStore().loadPending()
+      expect(vacationService.getPublicHolidays).toHaveBeenCalledWith(year)
+    })
+
+    it('reicht einen Fehler weiter und lässt den Zustand unverändert', async () => {
+      vacationService.getVacations.mockRejectedValue(new Error('500'))
+      const store = useVacationsStore()
+      store.vacations = [vac('1', ...inYear('10', '05', '09'), { status: Open })]
+      await expect(store.loadPending()).rejects.toThrow('500')
+      expect(store.vacations).toHaveLength(1)
     })
   })
 })
