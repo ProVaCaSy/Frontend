@@ -24,6 +24,9 @@ function fakeApis(absences: ApiAbsence[] = [], holidays: PublicHoliday[] = []) {
       createAbsence: vi.fn().mockResolvedValue({ data: absence }),
       updateAbsence: vi.fn().mockResolvedValue({ data: absence }),
       deleteAbsence: vi.fn().mockResolvedValue({}),
+      approveAbsence: vi.fn().mockResolvedValue({ data: { ...absence, status: AbsenceStatus.Approved } }),
+      rejectAbsence: vi.fn().mockResolvedValue({ data: { ...absence, status: AbsenceStatus.Rejected } }),
+      approveAllAbsences: vi.fn().mockResolvedValue({ data: [{ ...absence, status: AbsenceStatus.Approved }] }),
     },
     publicHolidaysApi: { listPublicHolidays: vi.fn().mockResolvedValue({ data: holidays }) },
   }
@@ -181,6 +184,69 @@ describe('createVacationService', () => {
         const { absencesApi, service: s } = service()
         absencesApi.deleteAbsence.mockRejectedValue(new Error('403'))
         await expect(s.deleteVacation('7')).rejects.toThrow('403')
+      })
+    })
+  })
+
+  describe('Entscheiden (Dekanat)', () => {
+    const service = () => {
+      const apis = fakeApis()
+      return { ...apis, service: createVacationService(apis.absencesApi, apis.publicHolidaysApi) }
+    }
+    const conflict = (data?: unknown) =>
+      new AxiosError('Conflict', '409', undefined, undefined, { status: 409, data } as AxiosResponse)
+
+    describe('approveVacation', () => {
+      it('genehmigt mit der ID als Zahl und liefert den Eintrag mit dem neuen Status', async () => {
+        const { absencesApi, service: s } = service()
+        const approved = await s.approveVacation('7')
+        expect(absencesApi.approveAbsence).toHaveBeenCalledExactlyOnceWith(7)
+        expect(approved).toMatchObject({ id: '7', status: 'APPROVED' })
+      })
+
+      it('macht aus 409 einen ConflictError mit dem Text des Backends', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.approveAbsence.mockRejectedValue(conflict({ detail: 'Antrag ist nicht mehr offen' }))
+        const error = await s.approveVacation('7').catch((e: unknown) => e)
+        expect(error).toBeInstanceOf(ConflictError)
+        expect((error as Error).message).toBe('Antrag ist nicht mehr offen')
+      })
+
+      it('lässt 403 unverändert durch', async () => {
+        const { absencesApi, service: s } = service()
+        const forbidden = new AxiosError('x', '403', undefined, undefined, { status: 403 } as AxiosResponse)
+        absencesApi.approveAbsence.mockRejectedValue(forbidden)
+        await expect(s.approveVacation('7')).rejects.toBe(forbidden)
+      })
+    })
+
+    describe('rejectVacation', () => {
+      it('lehnt mit der ID als Zahl ab und liefert den Eintrag mit dem neuen Status', async () => {
+        const { absencesApi, service: s } = service()
+        const rejected = await s.rejectVacation('7')
+        expect(absencesApi.rejectAbsence).toHaveBeenCalledExactlyOnceWith(7)
+        expect(rejected.status).toBe('REJECTED')
+      })
+
+      it('macht aus 409 einen ConflictError', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.rejectAbsence.mockRejectedValue(conflict())
+        await expect(s.rejectVacation('7')).rejects.toBeInstanceOf(ConflictError)
+      })
+    })
+
+    describe('approveAllVacations', () => {
+      it('ruft die Sammelfunktion auf und liefert die genehmigten Einträge', async () => {
+        const { absencesApi, service: s } = service()
+        const approved = await s.approveAllVacations()
+        expect(absencesApi.approveAllAbsences).toHaveBeenCalledOnce()
+        expect(approved.map((v) => [v.id, v.status])).toEqual([['7', 'APPROVED']])
+      })
+
+      it('reicht einen Fehler weiter', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.approveAllAbsences.mockRejectedValue(new Error('500'))
+        await expect(s.approveAllVacations()).rejects.toThrow('500')
       })
     })
   })

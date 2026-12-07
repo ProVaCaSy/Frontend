@@ -189,4 +189,105 @@ describe('mockVacationService', () => {
       expect((await mockStatisticsService.getStatistics()).users[0]!.used).toBe(before + 1)
     })
   })
+
+  describe('Entscheiden', () => {
+    const open = async () => (await mockVacationService.getVacations(wholeMonth)).filter((v) => v.status === AbsenceStatus.Open)
+    const statusOf = async (id: string) => (await mockVacationService.getVacations(wholeMonth)).find((v) => v.id === id)!.status
+
+    describe('Berechtigung', () => {
+      it.each([
+        ['Professor', anna],
+        ['Sekretariat', sekretariat],
+      ])('verweigert %s das Genehmigen, Ablehnen und Alle genehmigen', async (_, user) => {
+        asUser(user.id)
+        await expect(mockVacationService.approveVacation('3')).rejects.toThrow('Berechtigung')
+        await expect(mockVacationService.rejectVacation('3')).rejects.toThrow('Berechtigung')
+        await expect(mockVacationService.approveAllVacations()).rejects.toThrow('Berechtigung')
+      })
+
+      it('verweigert ohne Anmeldung', async () => {
+        await expect(mockVacationService.approveVacation('3')).rejects.toThrow('Berechtigung')
+      })
+    })
+
+    describe('approveVacation', () => {
+      beforeEach(() => asUser(dekan.id))
+
+      it('genehmigt einen offenen Antrag und speichert den Status', async () => {
+        // Eintrag 3 (Italien) ist im Beispiel offen
+        expect((await mockVacationService.approveVacation('3')).status).toBe(AbsenceStatus.Approved)
+        expect(await statusOf('3')).toBe(AbsenceStatus.Approved)
+      })
+
+      it('ändert nichts anderes am Eintrag', async () => {
+        const before = (await mockVacationService.getVacations(wholeMonth)).find((v) => v.id === '3')!
+        const after = await mockVacationService.approveVacation('3')
+        expect(after).toEqual({ ...before, status: AbsenceStatus.Approved })
+      })
+
+      it('wirft einen Konflikt, wenn der Antrag nicht mehr offen ist', async () => {
+        await mockVacationService.approveVacation('3')
+        await expect(mockVacationService.approveVacation('3')).rejects.toBeInstanceOf(ConflictError)
+      })
+
+      it('meldet eine unbekannte ID', async () => {
+        await expect(mockVacationService.approveVacation('999')).rejects.toThrow('nicht gefunden')
+      })
+    })
+
+    describe('rejectVacation', () => {
+      beforeEach(() => asUser(dekan.id))
+
+      it('lehnt einen offenen Antrag ab', async () => {
+        expect((await mockVacationService.rejectVacation('3')).status).toBe(AbsenceStatus.Rejected)
+        expect(await statusOf('3')).toBe(AbsenceStatus.Rejected)
+      })
+
+      it('lehnt auch einen genehmigten Eintrag nachträglich ab (US-D3)', async () => {
+        expect(await statusOf('1')).toBe(AbsenceStatus.Approved)
+        await mockVacationService.rejectVacation('1')
+        expect(await statusOf('1')).toBe(AbsenceStatus.Rejected)
+      })
+
+      it('wirft einen Konflikt bei einem bereits abgelehnten Eintrag', async () => {
+        await mockVacationService.rejectVacation('3')
+        await expect(mockVacationService.rejectVacation('3')).rejects.toBeInstanceOf(ConflictError)
+      })
+
+      it('gibt den Zeitraum frei, denn abgelehnte Einträge blockieren nicht', async () => {
+        await mockVacationService.rejectVacation('1') // Annas 3. bis 7.
+        asUser(anna.id)
+        await expect(mockVacationService.createVacation({ userId: anna.id, start: day(3), end: day(4), note: 'neu' })).resolves.toBeDefined()
+      })
+
+      it('meldet eine unbekannte ID', async () => {
+        await expect(mockVacationService.rejectVacation('999')).rejects.toThrow('nicht gefunden')
+      })
+    })
+
+    describe('approveAllVacations', () => {
+      beforeEach(() => asUser(dekan.id))
+
+      it('genehmigt alle offenen Anträge und liefert genau diese', async () => {
+        const openIds = (await open()).map((v) => v.id).sort()
+        expect(openIds.length).toBeGreaterThan(0)
+        const approved = await mockVacationService.approveAllVacations()
+        expect(approved.map((v) => v.id).sort()).toEqual(openIds)
+        expect(approved.every((v) => v.status === AbsenceStatus.Approved)).toBe(true)
+        expect(await open()).toEqual([])
+      })
+
+      it('lässt genehmigte und abgelehnte Einträge unverändert', async () => {
+        await mockVacationService.rejectVacation('3')
+        await mockVacationService.approveAllVacations()
+        expect(await statusOf('3')).toBe(AbsenceStatus.Rejected)
+        expect(await statusOf('1')).toBe(AbsenceStatus.Approved)
+      })
+
+      it('liefert ohne offene Anträge eine leere Liste', async () => {
+        await mockVacationService.approveAllVacations()
+        expect(await mockVacationService.approveAllVacations()).toEqual([])
+      })
+    })
+  })
 })
