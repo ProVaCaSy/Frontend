@@ -1,11 +1,13 @@
 import {
   Role as ApiRole,
   type Absence as ApiAbsence,
+  type AbsenceCreateRequest,
+  type AbsenceUpdateRequest,
   type StatisticsResponse as ApiStatistics,
   type User as ApiUser,
 } from '@/services/generated'
 import { ROLES, type Role } from '@/utils/access'
-import type { Statistics, User, Vacation } from '@/types'
+import type { Draft, Statistics, User, Vacation } from '@/types'
 
 // Rollen der API auf die Rollen im Frontend abbilden
 const ROLE_FROM_API: Record<ApiRole, Role> = {
@@ -46,6 +48,19 @@ export function toVacation(a: ApiAbsence): Vacation {
     note: a.title ?? '',
     status: a.status,
   }
+}
+
+/**
+ * Wandelt die Eingabe des Formulars in die Anfrage für POST /absences um.
+ * Eine leere Notiz wird zu null, dann gibt es keine Bezeichnung.
+ */
+export function toCreateRequest(d: Draft): AbsenceCreateRequest {
+  return { user_id: d.userId, start_date: d.start, end_date: d.end, title: d.note || null }
+}
+
+/** Wie toCreateRequest für PUT /absences/{id}. Die Person lässt sich nicht ändern, sie gehört nicht zur Anfrage. */
+export function toUpdateRequest(d: Draft): AbsenceUpdateRequest {
+  return { start_date: d.start, end_date: d.end, title: d.note || null }
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { PublicHoliday } from './generated'
-import type { Range, Statistics, Status, User, Vacation } from '@/types'
+import type { Draft, Range, Statistics, Status, User, Vacation } from '@/types'
 
 /**
  * Anmeldung und Token. Es gibt zwei Implementierungen mit derselben Form:
@@ -25,8 +25,17 @@ export interface UserService {
   searchUsers(search: string): Promise<User[]>
 }
 
-/** Abwesenheiten und Feiertage laut API. Anlegen, Ändern und Entscheiden kommen mit den späteren Seiten dazu. */
+/** Abwesenheiten und Feiertage laut API. Genehmigen und Ablehnen kommen mit der Seite „Anträge" dazu. */
 export interface VacationService {
+  /**
+   * POST /absences: legt eine Abwesenheit an. Den Status bestimmt das Backend (eigener Eintrag OPEN,
+   * Eintrag des Sekretariats oder Dekanats für eine andere Person APPROVED). Wirft ConflictError bei Überschneidung (409).
+   */
+  createVacation(draft: Draft): Promise<Vacation>
+  /** PUT /absences/{id}: ändert Zeitraum und Notiz. Wirft ConflictError bei Überschneidung oder Versionskonflikt (409). */
+  updateVacation(id: string, draft: Draft): Promise<Vacation>
+  /** DELETE /absences/{id} */
+  deleteVacation(id: string): Promise<void>
   /** GET /absences?from=&to=&status=: Abwesenheiten aller Personen, die den Zeitraum berühren. */
   getVacations(range: Range, status?: Status): Promise<Vacation[]>
   /** GET /public-holidays?year=: Feiertage in Baden-Württemberg, inklusive 24.12. und 31.12. */

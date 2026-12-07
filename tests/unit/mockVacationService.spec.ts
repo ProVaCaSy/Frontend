@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { AbsenceStatus } from '@/services/generated'
+import { ConflictError } from '@/services/errors'
+import { MOCK_USERS } from '@/mocks/users'
+import { resetMockVacations } from '@/mocks/vacations'
 import { mockVacationService } from '@/mocks/vacationService'
+import { mockStatisticsService } from '@/mocks/statisticsService'
 import { pad } from '@/utils/dates'
 
 // Die Beispieleinträge liegen im aktuellen Monat, zwischen dem 3. und dem 27.
@@ -8,6 +12,16 @@ const now = new Date()
 const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
 const wholeMonth = { start: `${ym}-01`, end: `${ym}-28` }
 const day = (d: number) => `${ym}-${pad(d)}`
+
+const anna = MOCK_USERS.find((u) => u.role === 'professor')!
+const sekretariat = MOCK_USERS.find((u) => u.role === 'sekretariat')!
+const dekan = MOCK_USERS.find((u) => u.role === 'dekan')!
+const asUser = (id: string) => sessionStorage.setItem('mockUserId', id)
+
+beforeEach(() => {
+  resetMockVacations()
+  sessionStorage.clear()
+})
 
 describe('mockVacationService', () => {
   describe('getVacations', () => {
@@ -56,6 +70,123 @@ describe('mockVacationService', () => {
       const dates = (await mockVacationService.getPublicHolidays(2026)).map((h) => h.date)
       expect(dates).toContain('2026-12-24')
       expect(dates).toContain('2026-12-31')
+    })
+  })
+
+  describe('Schreiben', () => {
+    // Der 28. kommt in den Beispielen nicht vor (sie liegen zwischen dem 3. und 27.) und existiert in jedem Monat
+    const free = { userId: anna.id, start: day(28), end: day(28), note: 'Neu' }
+
+    describe('createVacation', () => {
+      it('legt einen eigenen Eintrag als offen an und vergibt eine neue ID', async () => {
+        asUser(anna.id)
+        const created = await mockVacationService.createVacation(free)
+        expect(created).toMatchObject({ ...free, status: AbsenceStatus.Open })
+        expect(['1', '2', '3', '4', '5', '6', '7', '8']).not.toContain(created.id)
+      })
+
+      it('legt für eine andere Person als Sekretariat sofort genehmigt an', async () => {
+        asUser(sekretariat.id)
+        expect((await mockVacationService.createVacation(free)).status).toBe(AbsenceStatus.Approved)
+      })
+
+      it('legt für eine andere Person als Dekan sofort genehmigt an', async () => {
+        asUser(dekan.id)
+        expect((await mockVacationService.createVacation(free)).status).toBe(AbsenceStatus.Approved)
+      })
+
+      it('zeigt den neuen Eintrag danach in der Abfrage', async () => {
+        asUser(anna.id)
+        const created = await mockVacationService.createVacation(free)
+        const list = await mockVacationService.getVacations({ start: day(28), end: day(28) })
+        expect(list.map((v) => v.id)).toEqual([created.id])
+      })
+
+      it('vergibt jedem Eintrag eine andere ID', async () => {
+        asUser(anna.id)
+        const a = await mockVacationService.createVacation(free)
+        const b = await mockVacationService.createVacation({ ...free, start: day(1), end: day(1) })
+        expect(a.id).not.toBe(b.id)
+      })
+
+      it('weist eine Überschneidung mit einem Eintrag derselben Person ab', async () => {
+        asUser(anna.id)
+        // Anna hat im Beispiel den 3. bis 7.
+        await expect(mockVacationService.createVacation({ ...free, start: day(5), end: day(8) })).rejects.toBeInstanceOf(ConflictError)
+      })
+
+      it('lässt dieselben Tage bei einer anderen Person zu', async () => {
+        asUser(sekretariat.id)
+        const jonas = MOCK_USERS[1]!
+        await expect(mockVacationService.createVacation({ ...free, userId: jonas.id, start: day(3), end: day(4) })).resolves.toBeDefined()
+      })
+
+      it('lässt den Zeitraum eines gelöschten Eintrags wieder zu', async () => {
+        asUser(anna.id)
+        const [first] = await mockVacationService.getVacations({ start: day(3), end: day(3) })
+        await mockVacationService.deleteVacation(first!.id)
+        await expect(mockVacationService.createVacation({ ...free, start: day(3), end: day(4) })).resolves.toBeDefined()
+      })
+
+      it('verlangt eine angemeldete Person', async () => {
+        await expect(mockVacationService.createVacation(free)).rejects.toThrow('angemeldet')
+      })
+    })
+
+    describe('updateVacation', () => {
+      const first = async () => (await mockVacationService.getVacations({ start: day(3), end: day(3) }))[0]!
+
+      it('ändert Zeitraum und Notiz, nicht Person und Status', async () => {
+        const old = await first()
+        const updated = await mockVacationService.updateVacation(old.id, { userId: 'egal', start: day(3), end: day(8), note: 'Länger' })
+        expect(updated).toMatchObject({ id: old.id, userId: old.userId, status: old.status, start: day(3), end: day(8), note: 'Länger' })
+      })
+
+      it('speichert die Änderung', async () => {
+        const old = await first()
+        await mockVacationService.updateVacation(old.id, { userId: old.userId, start: day(3), end: day(8), note: 'Länger' })
+        expect((await first()).note).toBe('Länger')
+      })
+
+      it('überschneidet sich nicht mit sich selbst', async () => {
+        const old = await first()
+        await expect(mockVacationService.updateVacation(old.id, { userId: old.userId, start: day(4), end: day(6), note: 'x' })).resolves.toBeDefined()
+      })
+
+      it('weist eine Überschneidung mit einem anderen Eintrag derselben Person ab', async () => {
+        const old = await first() // Annas 3. bis 7., ihr zweiter Eintrag beginnt am 20.
+        await expect(mockVacationService.updateVacation(old.id, { userId: old.userId, start: day(3), end: day(20), note: 'x' })).rejects.toBeInstanceOf(ConflictError)
+      })
+
+      it('meldet eine unbekannte ID', async () => {
+        await expect(mockVacationService.updateVacation('999', free)).rejects.toThrow('nicht gefunden')
+      })
+    })
+
+    describe('deleteVacation', () => {
+      it('entfernt den Eintrag', async () => {
+        const [v] = await mockVacationService.getVacations({ start: day(3), end: day(3) })
+        await mockVacationService.deleteVacation(v!.id)
+        expect(await mockVacationService.getVacations(wholeMonth)).toHaveLength(7)
+      })
+
+      it('ignoriert eine unbekannte ID', async () => {
+        await mockVacationService.deleteVacation('999')
+        expect(await mockVacationService.getVacations(wholeMonth)).toHaveLength(8)
+      })
+    })
+
+    it('fließt in die Mock-Statistik ein', async () => {
+      asUser(anna.id)
+      // Ein Werktag ohne Feiertag, an dem Anna im Beispiel frei ist (sie hat den 3. bis 7. und 20. bis 21.)
+      const holidays = new Set((await mockVacationService.getPublicHolidays(now.getFullYear())).map((h) => h.date))
+      const d = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19].find((n) => {
+        const wd = new Date(now.getFullYear(), now.getMonth(), n).getDay()
+        return wd !== 0 && wd !== 6 && !holidays.has(day(n))
+      })!
+      const before = (await mockStatisticsService.getStatistics()).users[0]!.used
+      await mockVacationService.createVacation({ userId: anna.id, start: day(d), end: day(d), note: 'Neu' })
+      expect((await mockStatisticsService.getStatistics()).users[0]!.used).toBe(before + 1)
     })
   })
 })

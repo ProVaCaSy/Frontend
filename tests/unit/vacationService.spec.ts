@@ -1,4 +1,6 @@
+import { AxiosError, type AxiosResponse } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
+import { ConflictError } from '@/services/errors'
 import { AbsenceStatus, type Absence as ApiAbsence, type PublicHoliday } from '@/services/generated'
 import { createVacationService } from '@/services/vacationService'
 
@@ -17,7 +19,12 @@ const neujahr: PublicHoliday = { date: '2026-01-01', name: 'Neujahr' }
 
 function fakeApis(absences: ApiAbsence[] = [], holidays: PublicHoliday[] = []) {
   return {
-    absencesApi: { listAbsences: vi.fn().mockResolvedValue({ data: absences }) },
+    absencesApi: {
+      listAbsences: vi.fn().mockResolvedValue({ data: absences }),
+      createAbsence: vi.fn().mockResolvedValue({ data: absence }),
+      updateAbsence: vi.fn().mockResolvedValue({ data: absence }),
+      deleteAbsence: vi.fn().mockResolvedValue({}),
+    },
     publicHolidaysApi: { listPublicHolidays: vi.fn().mockResolvedValue({ data: holidays }) },
   }
 }
@@ -75,6 +82,106 @@ describe('createVacationService', () => {
       const { absencesApi, publicHolidaysApi } = fakeApis()
       publicHolidaysApi.listPublicHolidays.mockRejectedValue(new Error('500'))
       await expect(createVacationService(absencesApi, publicHolidaysApi).getPublicHolidays(2026)).rejects.toThrow('500')
+    })
+  })
+
+  describe('Schreiben', () => {
+    const draft = { userId: 'u1', start: '2026-10-05', end: '2026-10-09', note: 'Ostsee' }
+    const service = () => {
+      const apis = fakeApis()
+      return { ...apis, service: createVacationService(apis.absencesApi, apis.publicHolidaysApi) }
+    }
+    const conflict = (data?: unknown) =>
+      new AxiosError('Conflict', '409', undefined, undefined, { status: 409, data } as AxiosResponse)
+
+    describe('createVacation', () => {
+      it('sendet Person, Zeitraum und Bezeichnung in der Form der API', async () => {
+        const { absencesApi, service: s } = service()
+        await s.createVacation(draft)
+        expect(absencesApi.createAbsence).toHaveBeenCalledExactlyOnceWith({
+          user_id: 'u1',
+          start_date: '2026-10-05',
+          end_date: '2026-10-09',
+          title: 'Ostsee',
+        })
+      })
+
+      it('sendet bei leerer Notiz keine Bezeichnung', async () => {
+        const { absencesApi, service: s } = service()
+        await s.createVacation({ ...draft, note: '' })
+        expect(absencesApi.createAbsence).toHaveBeenCalledWith(expect.objectContaining({ title: null }))
+      })
+
+      it('liefert den gespeicherten Eintrag mit ID und Status des Backends', async () => {
+        const { service: s } = service()
+        expect(await s.createVacation(draft)).toEqual({
+          id: '7',
+          userId: 'u1',
+          start: '2026-10-05',
+          end: '2026-10-09',
+          note: 'Ostsee',
+          status: 'OPEN',
+        })
+      })
+
+      it('macht aus 409 einen ConflictError mit dem Text des Backends', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.createAbsence.mockRejectedValue(conflict({ detail: 'Überschneidung mit einem bestehenden Eintrag' }))
+        const error = await s.createVacation(draft).catch((e: unknown) => e)
+        expect(error).toBeInstanceOf(ConflictError)
+        expect((error as Error).message).toBe('Überschneidung mit einem bestehenden Eintrag')
+      })
+
+      it('nimmt bei 409 ohne Text einen allgemeinen Hinweis', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.createAbsence.mockRejectedValue(conflict())
+        await expect(s.createVacation(draft)).rejects.toThrow('Konflikt')
+      })
+
+      it('lässt andere Fehler unverändert durch', async () => {
+        const { absencesApi, service: s } = service()
+        const serverError = new AxiosError('x', '500', undefined, undefined, { status: 500 } as AxiosResponse)
+        absencesApi.createAbsence.mockRejectedValue(serverError)
+        await expect(s.createVacation(draft)).rejects.toBe(serverError)
+      })
+    })
+
+    describe('updateVacation', () => {
+      it('ändert den Eintrag mit der ID als Zahl und schickt nur Zeitraum und Bezeichnung', async () => {
+        const { absencesApi, service: s } = service()
+        await s.updateVacation('7', { ...draft, end: '2026-10-10' })
+        expect(absencesApi.updateAbsence).toHaveBeenCalledExactlyOnceWith(7, {
+          start_date: '2026-10-05',
+          end_date: '2026-10-10',
+          title: 'Ostsee',
+        })
+      })
+
+      it('liefert den geänderten Eintrag', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.updateAbsence.mockResolvedValue({ data: { ...absence, end_date: '2026-10-10', version: 1 } })
+        expect((await s.updateVacation('7', draft)).end).toBe('2026-10-10')
+      })
+
+      it('macht aus 409 einen ConflictError', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.updateAbsence.mockRejectedValue(conflict({ detail: 'Versionskonflikt' }))
+        await expect(s.updateVacation('7', draft)).rejects.toBeInstanceOf(ConflictError)
+      })
+    })
+
+    describe('deleteVacation', () => {
+      it('löscht mit der ID als Zahl', async () => {
+        const { absencesApi, service: s } = service()
+        await s.deleteVacation('7')
+        expect(absencesApi.deleteAbsence).toHaveBeenCalledExactlyOnceWith(7)
+      })
+
+      it('reicht einen Fehler der API weiter', async () => {
+        const { absencesApi, service: s } = service()
+        absencesApi.deleteAbsence.mockRejectedValue(new Error('403'))
+        await expect(s.deleteVacation('7')).rejects.toThrow('403')
+      })
     })
   })
 })
