@@ -50,6 +50,8 @@ async function mountAt(path: string, role?: Role | null) {
 beforeEach(() => {
   vi.resetAllMocks()
   userService.searchUsers.mockResolvedValue([])
+  vacationService.getVacations.mockResolvedValue([])
+  vacationService.getPublicHolidays.mockResolvedValue([])
 })
 
 describe('App', () => {
@@ -100,6 +102,23 @@ describe('App', () => {
     it('lädt die Personen für die Namen', async () => {
       await mountAt('/calendar', 'professor')
       expect(userService.searchUsers).toHaveBeenCalledExactlyOnceWith('')
+    })
+
+    it('lädt die offenen Anträge schon beim Start, aber nur für das Dekanat (Zähler im Menü)', async () => {
+      await mountAt('/calendar', 'dekan')
+      expect(vacationService.getVacations).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'OPEN')
+    })
+
+    it.each(['professor', 'sekretariat'] as const)('lädt für die Rolle %s keine offenen Anträge', async (role) => {
+      await mountAt('/calendar', role)
+      expect(vacationService.getVacations).not.toHaveBeenCalled()
+    })
+
+    it('bleibt bei einem Fehler beim Laden der Anträge bedienbar', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vacationService.getVacations.mockRejectedValue(new Error('500'))
+      const { wrapper } = await mountAt('/calendar', 'dekan')
+      expect(wrapper.text()).toContain('Kalender')
     })
 
     it('lädt die Personen, sobald sich jemand nach dem Start anmeldet', async () => {

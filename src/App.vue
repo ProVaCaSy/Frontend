@@ -5,6 +5,7 @@ import AppShell from '@/components/AppShell.vue'
 import { navFor } from '@/router/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { useVacationsStore } from '@/stores/vacations'
+import { ROLES } from '@/utils/access'
 
 const auth = useAuthStore()
 const store = useVacationsStore()
@@ -13,7 +14,16 @@ const store = useVacationsStore()
 const ready = computed(() => auth.authenticated && !!auth.role && !!auth.user)
 
 // Personen für die Namen laden, sobald ein Benutzer mit Rolle angemeldet ist. Die Abwesenheiten lädt der Kalender.
-watch(ready, (ok) => { if (ok) store.loadUsers() }, { immediate: true })
+// Das Dekanat braucht die offenen Anträge schon jetzt, denn der Zähler im Menü zeigt sie auf jeder Seite.
+watch(
+  ready,
+  (ok) => {
+    if (!ok) return
+    store.loadUsers()
+    if (auth.hasRole(ROLES.DEKAN)) store.loadPending().catch((e) => console.error(e))
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
