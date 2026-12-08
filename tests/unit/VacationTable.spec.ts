@@ -43,8 +43,8 @@ beforeEach(() => vi.resetAllMocks())
 
 describe('VacationTable', () => {
   describe('Anzeige', () => {
-    it('zeigt Zeitraum, Bezeichnung, Arbeitstage und Status (US-P4)', () => {
-      expect(cells(show([week]))).toEqual(['05.10.2026 – 09.10.2026', 'Ostsee', '5', 'offen', 'BearbeitenLöschen'])
+    it('zeigt Bezeichnung, Zeitraum, Arbeitstage und Status (US-P4)', () => {
+      expect(cells(show([week]))).toEqual(['Ostsee', '05.10.2026 – 09.10.2026', '5', 'offen', 'BearbeitenLöschen'])
     })
 
     it('zählt Wochenenden nicht als Arbeitstage', () => {
@@ -60,7 +60,7 @@ describe('VacationTable', () => {
     })
 
     it('zeigt einen Strich, wenn es keine Bezeichnung gibt', () => {
-      expect(cells(show([vac('1', professor.id, '2026-10-05', '2026-10-05', '')]))[1]).toBe('—')
+      expect(cells(show([vac('1', professor.id, '2026-10-05', '2026-10-05', '')]))[0]).toBe('—')
     })
 
     it.each([
@@ -73,13 +73,23 @@ describe('VacationTable', () => {
 
     it('behält die Reihenfolge der übergebenen Zeilen', () => {
       const w = show([vac('1', professor.id, '2026-10-12', '2026-10-12', 'zweite'), vac('2', professor.id, '2026-10-05', '2026-10-05', 'erste')])
-      expect(w.findAll('[data-testid=row]').map((r) => r.findAll('td')[1]!.text())).toEqual(['zweite', 'erste'])
+      expect(w.findAll('[data-testid=row]').map((r) => r.findAll('td')[0]!.text())).toEqual(['zweite', 'erste'])
     })
 
     it('zeigt ohne Zeilen einen Hinweis', () => {
       const w = show([])
       expect(w.text()).toContain('Keine Einträge gefunden.')
       expect(w.findAll('[data-testid=row]')).toHaveLength(0)
+    })
+  })
+
+  describe('Spaltenbreiten', () => {
+    // Die Filter der Übersicht nutzen dieselben Breiten, deshalb muss jede Spalte genau eine bekommen
+    it.each([false, true])('gibt jeder Spalte eine Breite, zusammen 100 %% (Person: %s)', (showPerson) => {
+      const w = show([week], { user: sekretariat, showPerson })
+      const widths = w.findAll('col').map((c) => c.attributes('style') ?? '')
+      expect(widths).toHaveLength(w.findAll('thead th').length)
+      expect(widths.reduce((sum, s) => sum + Number(/--w:\s*([\d.]+)%/.exec(s)?.[1]), 0)).toBe(100)
     })
   })
 

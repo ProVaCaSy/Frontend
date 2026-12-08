@@ -63,8 +63,8 @@ type View = ReturnType<typeof mountView>
 
 const rowsOf = (v: View) => v.wrapper.findAll('[data-testid=row]')
 const notes = (v: View) => rowsOf(v).map((r) => r.findAll('td')[user(v)]!.text())
-// Die Bezeichnung ist in der Spalte 1 (Professor) oder 2 (mit Spalte Person)
-const user = (v: View) => (v.wrapper.find('thead').text().includes('Person') ? 2 : 1)
+// Die Bezeichnung steht in der ersten Spalte (Index 0), mit Spalte Person in der zweiten (Index 1)
+const user = (v: View) => (v.wrapper.find('thead').text().includes('Person') ? 1 : 0)
 const type = (v: View, selector: string, value: string) => v.wrapper.get(selector).setValue(value)
 const button = (v: View, text: string, row = 0) => rowsOf(v)[row]!.findAll('button').find((b) => b.text() === text)!
 
