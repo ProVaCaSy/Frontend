@@ -50,10 +50,10 @@ const tab = (on: boolean) =>
         <button type="button" :class="OUTLINE" aria-label="Folgejahr" @click="year++">›</button>
       </div>
 
-      <div v-if="isDean" class="ml-auto flex gap-2" role="group" aria-label="Ansicht">
+      <fieldset v-if="isDean" class="ml-auto flex gap-2" aria-label="Ansicht">
         <button type="button" :class="tab(mode === 'all')" :aria-pressed="mode === 'all'" @click="mode = 'all'">Gesamtstatistik</button>
         <button type="button" :class="tab(mode === 'own')" :aria-pressed="mode === 'own'" @click="mode = 'own'">Meine Statistik</button>
-      </div>
+      </fieldset>
     </div>
 
     <div v-if="statistics.failed" role="alert" class="rounded-xl bg-danger px-4 py-3 text-sm text-danger-fg">
