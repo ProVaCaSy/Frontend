@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { AbsenceStatus, Role as ApiRole, type Absence as ApiAbsence, type User as ApiUser } from '@/services/generated'
-import { toUser, toVacation } from '@/services/mappers'
+import {
+  AbsenceStatus,
+  Role as ApiRole,
+  type Absence as ApiAbsence,
+  type StatisticsResponse as ApiStatistics,
+  type User as ApiUser,
+} from '@/services/generated'
+import { toStatistics, toUser, toVacation } from '@/services/mappers'
 
 const base: Omit<ApiUser, 'role'> = { id: 'abc', first_name: 'Anna', last_name: 'Becker', email: 'a@b.de' }
 
@@ -82,5 +88,79 @@ describe('toVacation', () => {
 
   it('übernimmt keine Felder, die das Frontend nicht braucht', () => {
     expect(Object.keys(toVacation(absence)).sort()).toEqual(['end', 'id', 'note', 'start', 'status', 'userId'])
+  })
+})
+
+const api = (users: ApiStatistics['users']): ApiStatistics => ({ year: 2026, users })
+
+describe('toStatistics', () => {
+  it('übernimmt das Jahr und benennt die Felder um', () => {
+    const result = toStatistics(
+      api([{ user_id: 'u1', entitlement_days: 30, used_days: 8.5, remaining_days: 21.5, overplanned: false }]),
+    )
+    expect(result.year).toBe(2026)
+    expect(result.users[0]).toMatchObject({ userId: 'u1', entitlement: 30, used: 8.5, remaining: 21.5, overplanned: false })
+  })
+
+  it('liefert zwölf Monatswerte, auch wenn die API keine Tage je Monat nennt', () => {
+    const [u] = toStatistics(api([{ user_id: 'u1', entitlement_days: 30, used_days: 0, remaining_days: 30, overplanned: false }])).users
+    expect(u!.byMonth).toEqual(Array(12).fill(0))
+  })
+
+  it('ordnet die Tage je Monat dem richtigen Monat zu, fehlende Monate sind 0', () => {
+    const [u] = toStatistics(
+      api([
+        {
+          user_id: 'u1',
+          entitlement_days: 30,
+          used_days: 9,
+          remaining_days: 21,
+          overplanned: false,
+          days_by_month: [
+            { month: 3, days: 4 },
+            { month: 12, days: 5 },
+          ],
+        },
+      ]),
+    ).users
+    expect(u!.byMonth).toEqual([0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 5])
+  })
+
+  it('ignoriert Monatswerte außerhalb von 1 bis 12', () => {
+    const [u] = toStatistics(
+      api([
+        {
+          user_id: 'u1',
+          entitlement_days: 30,
+          used_days: 0,
+          remaining_days: 30,
+          overplanned: false,
+          days_by_month: [
+            { month: 0, days: 9 },
+            { month: 13, days: 9 },
+          ],
+        },
+      ]),
+    ).users
+    expect(u!.byMonth).toEqual(Array(12).fill(0))
+  })
+
+  it('behält einen negativen Rest und die Kennzeichnung der Überplanung', () => {
+    const [u] = toStatistics(api([{ user_id: 'u1', entitlement_days: 30, used_days: 33, remaining_days: -3, overplanned: true }])).users
+    expect(u).toMatchObject({ remaining: -3, overplanned: true })
+  })
+
+  it('behält die Reihenfolge der Personen', () => {
+    const result = toStatistics(
+      api([
+        { user_id: 'b', entitlement_days: 30, used_days: 0, remaining_days: 30, overplanned: false },
+        { user_id: 'a', entitlement_days: 30, used_days: 0, remaining_days: 30, overplanned: false },
+      ]),
+    )
+    expect(result.users.map((x) => x.userId)).toEqual(['b', 'a'])
+  })
+
+  it('liefert ohne Personen eine leere Liste', () => {
+    expect(toStatistics(api([])).users).toEqual([])
   })
 })

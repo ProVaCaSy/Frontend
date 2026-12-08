@@ -29,3 +29,23 @@ export type Draft = Omit<Vacation, 'id' | 'status'>
 export type Range = { start: string; end: string }
 
 export type CalendarViewMode = 'month' | 'week' | 'day'
+
+/** Urlaubstage einer Person in einem Jahr, aus GET /statistics. Offene und genehmigte Einträge zählen, abgelehnte nicht. */
+export interface VacationBalance {
+  userId: string
+  /** Anspruch */
+  entitlement: number
+  /** Genommen oder geplant (offen und genehmigt), ohne Wochenenden und Feiertage */
+  used: number
+  /** Anspruch minus genommen. Kann negativ sein. */
+  remaining: number
+  /** true, wenn mehr Tage geplant sind als der Anspruch */
+  overplanned: boolean
+  /** Genommene Tage je Monat, 12 Werte ab Januar */
+  byMonth: number[]
+}
+
+export interface Statistics {
+  year: number
+  users: VacationBalance[]
+}

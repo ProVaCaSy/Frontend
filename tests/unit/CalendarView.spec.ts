@@ -7,13 +7,14 @@ import { AbsenceStatus } from '@/services/generated'
 import { useAuthStore } from '@/stores/auth'
 import { useVacationsStore } from '@/stores/vacations'
 import CalendarView from '@/views/CalendarView.vue'
-import type { Range, User, Vacation } from '@/types'
+import type { Range, User, Vacation, VacationBalance } from '@/types'
 
-const { userService, vacationService } = vi.hoisted(() => ({
+const { userService, vacationService, statisticsService } = vi.hoisted(() => ({
   userService: { getMe: vi.fn(), searchUsers: vi.fn() },
   vacationService: { getVacations: vi.fn(), getPublicHolidays: vi.fn() },
+  statisticsService: { getStatistics: vi.fn() },
 }))
-vi.mock('@/services', () => ({ authService: { loginOptions: [] }, userService, vacationService }))
+vi.mock('@/services', () => ({ authService: { loginOptions: [] }, userService, vacationService, statisticsService }))
 
 // Der Kalender wird durch eine Attrappe ersetzt. Sie hält nur die Eigenschaften fest und lässt die Tests
 // die Ereignisse "range" und "add" auslösen. So wird FullCalendar nicht geladen.
@@ -68,10 +69,76 @@ beforeEach(() => {
   vi.resetAllMocks()
   vacationService.getVacations.mockResolvedValue([])
   vacationService.getPublicHolidays.mockResolvedValue([])
+  statisticsService.getStatistics.mockResolvedValue({ year: 2026, users: [] })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
+const balanceOf = (userId: string, extra: Partial<VacationBalance> = {}): VacationBalance => ({
+  userId,
+  entitlement: 30,
+  used: 8,
+  remaining: 22,
+  overplanned: false,
+  byMonth: Array(12).fill(0),
+  ...extra,
+})
+
 describe('CalendarView', () => {
+  describe('Resturlaub', () => {
+    it('lädt beim Öffnen die Statistik und zeigt den eigenen Resturlaub', async () => {
+      statisticsService.getStatistics.mockResolvedValue({ year: 2026, users: [balanceOf(professor.id)] })
+      const v = mountView()
+      await flushPromises()
+      expect(statisticsService.getStatistics).toHaveBeenCalledOnce()
+      expect(v.wrapper.get('[data-testid=balance]').text().replace(/\s+/g, ' ')).toBe('Resturlaub 2026: 22 von 30 Tagen')
+    })
+
+    it('zeigt aus der Statistik der Fakultät nur die eigene Zeile', async () => {
+      statisticsService.getStatistics.mockResolvedValue({
+        year: 2026,
+        users: [balanceOf('andere', { remaining: 1 }), balanceOf(professor.id, { remaining: 17 })],
+      })
+      const v = mountView()
+      await flushPromises()
+      expect(v.wrapper.get('strong').text()).toBe('17')
+    })
+
+    it('zeigt dem Sekretariat ohne eigene Zeile nichts', async () => {
+      statisticsService.getStatistics.mockResolvedValue({ year: 2026, users: [balanceOf(professor.id)] })
+      const v = mountView(sekretariat)
+      await flushPromises()
+      expect(v.wrapper.find('[data-testid=balance]').exists()).toBe(false)
+      expect(v.wrapper.find('[data-testid=balance-failed]').exists()).toBe(false)
+    })
+
+    it('zeigt bei Überplanung die Warnung', async () => {
+      statisticsService.getStatistics.mockResolvedValue({
+        year: 2026,
+        users: [balanceOf(professor.id, { used: 32, remaining: -2, overplanned: true })],
+      })
+      const v = mountView()
+      await flushPromises()
+      expect(v.wrapper.get('[data-testid=balance]').text()).toContain('um 2 Tage überplant')
+    })
+
+    it('zeigt bei einem Ladefehler einen ruhigen Hinweis, aber keine Fehlermeldung', async () => {
+      statisticsService.getStatistics.mockRejectedValue(new Error('500'))
+      const v = mountView()
+      await flushPromises()
+      expect(v.wrapper.get('[data-testid=balance-failed]').text()).toBe('Der Resturlaub ist gerade nicht verfügbar.')
+      expect(v.wrapper.find('[role=alert]').exists()).toBe(false)
+    })
+
+    it('stört das Laden der Abwesenheiten nicht, wenn die Statistik fehlschlägt', async () => {
+      statisticsService.getStatistics.mockRejectedValue(new Error('500'))
+      vacationService.getVacations.mockResolvedValue([vac('1', '2026-10-05', '2026-10-09')])
+      const v = mountView()
+      v.kalender().vm.$emit('range', month)
+      await flushPromises()
+      expect((v.kalender().props('vacations') as Vacation[]).map((x) => x.id)).toEqual(['1'])
+    })
+  })
+
   describe('Anzeige', () => {
     it('zeigt den Kalender und zu Beginn weder Dialog noch Meldung', () => {
       const v = mountView()
