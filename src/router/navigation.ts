@@ -10,8 +10,8 @@ export interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Startseite', to: '/calendar', icon: ICONS.home },
   { label: 'Statistik', to: '/stats', icon: ICONS.stats },
+  { label: 'Kalender', to: '/calendar', icon: ICONS.calendar },
   { label: 'Übersicht', to: '/overview', icon: ICONS.request },
   { label: 'Anträge', to: '/applications', icon: ICONS.applications, roles: [ROLES.DEKAN], badge: true },
 ]

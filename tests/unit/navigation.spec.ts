@@ -9,16 +9,21 @@ vi.mock('@/services', () => ({ authService: { loginOptions: [] }, userService: {
 const labels = (role: Role | null) => navFor(role).map((i) => i.label)
 
 describe('navFor', () => {
-  it('zeigt dem Professor Startseite, Statistik und Übersicht', () => {
-    expect(labels('professor')).toEqual(['Startseite', 'Statistik', 'Übersicht'])
+  it('zeigt dem Professor Statistik, Kalender und Übersicht, die Statistik zuerst', () => {
+    expect(labels('professor')).toEqual(['Statistik', 'Kalender', 'Übersicht'])
   })
 
   it('zeigt dem Sekretariat dieselben Einträge', () => {
-    expect(labels('sekretariat')).toEqual(['Startseite', 'Statistik', 'Übersicht'])
+    expect(labels('sekretariat')).toEqual(['Statistik', 'Kalender', 'Übersicht'])
   })
 
   it('zeigt dem Dekanat zusätzlich die Anträge', () => {
-    expect(labels('dekan')).toEqual(['Startseite', 'Statistik', 'Übersicht', 'Anträge'])
+    expect(labels('dekan')).toEqual(['Statistik', 'Kalender', 'Übersicht', 'Anträge'])
+  })
+
+  it('nennt den Kalender nicht mehr Startseite, die Startseite ist jetzt die Statistik', () => {
+    expect(labels('dekan')).not.toContain('Startseite')
+    expect(navFor('professor')[0]!.to).toBe('/stats')
   })
 
   it('zeigt Personen ohne Rolle kein Menü', () => {

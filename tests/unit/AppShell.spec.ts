@@ -53,8 +53,8 @@ describe('AppShell', () => {
     it('zeigt dem Dekanat alle vier Einträge als Links', async () => {
       const { wrapper } = await mountShell({ role: 'dekan' })
       const links = wrapper.get('nav').findAll('a')
-      expect(links.map((a) => a.text().replace(/\d+$/, '').trim())).toEqual(['Startseite', 'Statistik', 'Übersicht', 'Anträge'])
-      expect(links.map((a) => a.attributes('href'))).toEqual(['/calendar', '/stats', '/overview', '/applications'])
+      expect(links.map((a) => a.text().replace(/\d+$/, '').trim())).toEqual(['Statistik', 'Kalender', 'Übersicht', 'Anträge'])
+      expect(links.map((a) => a.attributes('href'))).toEqual(['/stats', '/calendar', '/overview', '/applications'])
     })
 
     it('zeigt dem Professor die Anträge nicht', async () => {
@@ -76,7 +76,7 @@ describe('AppShell', () => {
 
     it('wechselt die Seite und die Kennzeichnung beim Klick auf einen Eintrag', async () => {
       const { wrapper, router } = await mountShell({ path: '/calendar' })
-      await wrapper.get('nav').findAll('a')[1]!.trigger('click')
+      await wrapper.get('nav').findAll('a')[0]!.trigger('click') // Statistik, der erste Eintrag
       await flushPromises()
       expect(router.currentRoute.value.path).toBe('/stats')
       expect(wrapper.get('[aria-current=page]').text()).toBe('Statistik')
@@ -165,7 +165,7 @@ describe('AppShell', () => {
     it('schließt sich nach der Wahl eines Menüpunkts', async () => {
       const { wrapper } = await mountShell()
       await wrapper.get('[aria-label="Menü öffnen"]').trigger('click')
-      await wrapper.get('nav').findAll('a')[1]!.trigger('click')
+      await wrapper.get('nav').findAll('a')[0]!.trigger('click')
       await flushPromises()
       expect(aside(wrapper).classes()).toContain('-translate-x-full')
     })

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import router from '@/router'
 import { registerGuards } from '@/router/guards'
+import { START_PATH, START_ROUTE } from '@/router/start'
 import { useAuthStore } from '@/stores/auth'
 import type { User } from '@/types'
 import { ROLES, type Role } from '@/utils/access'
@@ -22,6 +23,7 @@ function testRouter(): Router {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'welcome', component: page, meta: { public: true } },
+      { path: '/stats', name: 'stats', component: page },
       { path: '/calendar', name: 'calendar', component: page },
       { path: '/applications', name: 'applications', component: page, meta: { roles: [ROLES.DEKAN] } },
     ],
@@ -58,6 +60,18 @@ describe('Routen der App', () => {
       '/applications',
       '/stats',
     ])
+  })
+
+  it('legt die Startseite nach der Anmeldung auf eine Route fest, die es gibt und die jede Rolle öffnen darf', () => {
+    const start = byName(START_ROUTE)
+    expect(start.path).toBe(START_PATH)
+    expect(start.meta.public).toBeFalsy()
+    expect(start.meta.roles).toBeUndefined()
+  })
+
+  it('macht die Statistik zur Startseite nach der Anmeldung', () => {
+    expect(START_ROUTE).toBe('stats')
+    expect(START_PATH).toBe('/stats')
   })
 
   it('macht nur die Startseite öffentlich', () => {
@@ -105,9 +119,9 @@ describe('Rollenprüfung (Guard)', () => {
       expect(await nameAfter(testRouter(), '/calendar')).toBe('calendar')
     })
 
-    it('schickt von der Startseite direkt zum Kalender', async () => {
-      signIn('professor')
-      expect(await nameAfter(testRouter(), '/')).toBe('calendar')
+    it.each<Role>(['professor', 'sekretariat', 'dekan'])('schickt %s von der Willkommensseite direkt zur Statistik', async (role) => {
+      signIn(role)
+      expect(await nameAfter(testRouter(), '/')).toBe('stats')
     })
 
     it('lässt das Dekanat die Anträge öffnen', async () => {
@@ -115,9 +129,9 @@ describe('Rollenprüfung (Guard)', () => {
       expect(await nameAfter(testRouter(), '/applications')).toBe('applications')
     })
 
-    it.each<Role>(['professor', 'sekretariat'])('schickt %s von den Anträgen zum Kalender', async (role) => {
+    it.each<Role>(['professor', 'sekretariat'])('schickt %s von den Anträgen zur Statistik', async (role) => {
       signIn(role)
-      expect(await nameAfter(testRouter(), '/applications')).toBe('calendar')
+      expect(await nameAfter(testRouter(), '/applications')).toBe('stats')
     })
   })
 

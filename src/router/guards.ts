@@ -1,5 +1,6 @@
 import type { Router } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { START_ROUTE } from './start'
 
 /** Erleichtert nur die Bedienung. Maßgeblich ist immer das Backend (403). */
 export function registerGuards(router: Router) {
@@ -7,8 +8,8 @@ export function registerGuards(router: Router) {
     const auth = useAuthStore()
 
     if (to.meta.public) {
-      // Angemeldete Nutzer mit Rolle brauchen die Startseite nicht
-      if (to.name === 'welcome' && auth.authenticated && auth.role) return { name: 'calendar' }
+      // Angemeldete Nutzer mit Rolle brauchen die Willkommensseite nicht und gehen zur Startseite der App
+      if (to.name === 'welcome' && auth.authenticated && auth.role) return { name: START_ROUTE }
       return true
     }
 
@@ -20,7 +21,7 @@ export function registerGuards(router: Router) {
     }
 
     if (!auth.role) return { name: 'welcome' } // keine Rolle: Landing Page
-    if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: 'calendar' }
+    if (to.meta.roles && !auth.hasRole(...to.meta.roles)) return { name: START_ROUTE }
     return true
   })
 }
