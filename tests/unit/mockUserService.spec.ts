@@ -55,8 +55,14 @@ describe('mockUserService', () => {
       expect(await mockUserService.searchUsers('gibt-es-nicht')).toEqual([])
     })
 
-    it('liefert bei leerem Suchbegriff alle Personen', async () => {
-      expect(await mockUserService.searchUsers('')).toHaveLength(MOCK_USERS.length)
+    it('verlangt wie das Backend mindestens ein Zeichen', async () => {
+      await expect(mockUserService.searchUsers('')).rejects.toThrow('mindestens ein Zeichen')
+    })
+
+    it('findet mit einem einzelnen Buchstaben alle Personen, in deren Namen er vorkommt', async () => {
+      const found = await mockUserService.searchUsers('a')
+      expect(found.length).toBeGreaterThan(0)
+      expect(found.length).toBeLessThanOrEqual(MOCK_USERS.length)
     })
   })
 })

@@ -7,7 +7,7 @@ import { pad } from '@/utils/dates'
 const u = (n: number) => MOCK_USERS[n - 1].id
 
 /** Beispieleinträge im aktuellen Monat. Es gibt keine Art der Abwesenheit, jede Abwesenheit zählt als Urlaub. */
-export function mockVacations(): Vacation[] {
+function seed(): Vacation[] {
   const t = new Date()
   const ym = `${t.getFullYear()}-${pad(t.getMonth() + 1)}`
   const { Approved, Open } = AbsenceStatus
@@ -21,4 +21,23 @@ export function mockVacations(): Vacation[] {
     { id: '7', userId: u(4), start: `${ym}-05`, end: `${ym}-06`, note: 'Vertriebsmesse', status: Approved },
     { id: '8', userId: u(3), start: `${ym}-26`, end: `${ym}-27`, note: 'Config', status: Approved },
   ]
+}
+
+// Der Mock hält die Einträge im Speicher, damit Anlegen, Ändern und Löschen sichtbar bleiben (auch in der Statistik).
+// Ein Neuladen der Seite beginnt wieder mit den Beispielen.
+let state: Vacation[] | null = null
+
+/** Aktuelle Einträge des Mock-Modus. Der Aufrufer bekommt Kopien und ändert den Zustand nur über setMockVacations. */
+export function mockVacations(): Vacation[] {
+  state ??= seed()
+  return state.map((v) => ({ ...v }))
+}
+
+export function setMockVacations(list: Vacation[]): void {
+  state = list
+}
+
+/** Zurück zu den Beispielen. Für Tests. */
+export function resetMockVacations(): void {
+  state = null
 }

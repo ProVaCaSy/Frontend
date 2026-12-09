@@ -50,6 +50,8 @@ async function mountAt(path: string, role?: Role | null) {
 beforeEach(() => {
   vi.resetAllMocks()
   userService.searchUsers.mockResolvedValue([])
+  vacationService.getVacations.mockResolvedValue([])
+  vacationService.getPublicHolidays.mockResolvedValue([])
 })
 
 describe('App', () => {
@@ -71,9 +73,9 @@ describe('App', () => {
       expect(wrapper.find('aside').exists()).toBe(false)
     })
 
-    it('lädt keine Personen', async () => {
-      await mountAt('/')
-      expect(userService.searchUsers).not.toHaveBeenCalled()
+    it('kennt keine Personen', async () => {
+      const { pinia } = await mountAt('/')
+      expect(useVacationsStore(pinia).users).toEqual([])
     })
   })
 
@@ -97,18 +99,52 @@ describe('App', () => {
       expect(dekan.get('nav').text()).toContain('Anträge')
     })
 
-    it('lädt die Personen für die Namen', async () => {
+    it('fragt das Backend nicht nach einer Liste aller Personen (die Suche verlangt mindestens ein Zeichen)', async () => {
       await mountAt('/calendar', 'professor')
-      expect(userService.searchUsers).toHaveBeenCalledExactlyOnceWith('')
+      expect(userService.searchUsers).not.toHaveBeenCalled()
     })
 
-    it('lädt die Personen, sobald sich jemand nach dem Start anmeldet', async () => {
-      const { auth } = await mountAt('/calendar')
-      expect(userService.searchUsers).not.toHaveBeenCalled()
+    it('kennt die angemeldete Person, damit ihr Name erscheint', async () => {
+      const { pinia } = await mountAt('/calendar', 'professor')
+      expect(useVacationsStore(pinia).nameOf('u1')).toBe('Anna Becker')
+    })
+
+    it('lädt die offenen Anträge schon beim Start, aber nur für das Dekanat (Zähler im Menü)', async () => {
+      await mountAt('/calendar', 'dekan')
+      expect(vacationService.getVacations).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'OPEN')
+    })
+
+    it.each(['professor', 'sekretariat'] as const)('lädt für die Rolle %s keine offenen Anträge', async (role) => {
+      await mountAt('/calendar', role)
+      expect(vacationService.getVacations).not.toHaveBeenCalled()
+    })
+
+    it('bleibt bei einem Fehler beim Laden der Anträge bedienbar', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vacationService.getVacations.mockRejectedValue(new Error('500'))
+      const { wrapper } = await mountAt('/calendar', 'dekan')
+      expect(wrapper.text()).toContain('Kalender')
+    })
+
+    it('kennt im Mock-Modus auch die Beispielpersonen, denn nur dort ist loginOptions gefüllt', async () => {
+      const other = { id: 'u9', name: 'Jonas Weber', email: 'j@b.de', role: 'professor', color: '#fff', annualDays: 30 }
+      ;(authService.loginOptions as unknown[]).push(other)
+      try {
+        const { pinia } = await mountAt('/calendar', 'professor')
+        expect(useVacationsStore(pinia).nameOf('u9')).toBe('Jonas Weber')
+        expect(useVacationsStore(pinia).nameOf('u1')).toBe('Anna Becker')
+      } finally {
+        authService.loginOptions.length = 0
+      }
+    })
+
+    it('trägt die Person ein, sobald sich jemand nach dem Start anmeldet', async () => {
+      const { auth, pinia } = await mountAt('/calendar')
+      expect(useVacationsStore(pinia).users).toEqual([])
       auth.authenticated = true
       auth.user = { id: 'u1', name: 'Anna Becker', email: 'a@b.de', role: 'professor', color: '#fff', annualDays: 30 }
       await flushPromises()
-      expect(userService.searchUsers).toHaveBeenCalledOnce()
+      expect(useVacationsStore(pinia).nameOf('u1')).toBe('Anna Becker')
     })
 
     it('meldet beim Klick auf Logout ab', async () => {
@@ -120,7 +156,7 @@ describe('App', () => {
 
     it('zeigt dem Dekanat die Zahl der offenen Anträge im Menü', async () => {
       const { wrapper, pinia } = await mountAt('/calendar', 'dekan')
-      useVacationsStore(pinia).add({ userId: 'u2', start: '2026-10-05', end: '2026-10-06', note: '' }, AbsenceStatus.Open)
+      useVacationsStore(pinia).vacations = [{ id: 'x1', userId: 'u2', start: '2026-10-05', end: '2026-10-06', note: '', status: AbsenceStatus.Open }]
       await flushPromises()
       expect(wrapper.get('[data-testid=nav-pending]').text()).toBe('1')
     })
@@ -133,9 +169,9 @@ describe('App', () => {
       expect(wrapper.find('aside').exists()).toBe(false)
     })
 
-    it('lädt keine Personen', async () => {
-      await mountAt('/', null)
-      expect(userService.searchUsers).not.toHaveBeenCalled()
+    it('kennt keine Personen', async () => {
+      const { pinia } = await mountAt('/', null)
+      expect(useVacationsStore(pinia).users).toEqual([])
     })
   })
 })

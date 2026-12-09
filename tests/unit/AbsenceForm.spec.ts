@@ -1,11 +1,12 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AbsenceForm from '@/components/AbsenceForm.vue'
 import { MOCK_USERS } from '@/mocks/users'
+import { ConflictError } from '@/services/errors'
 import { AbsenceStatus } from '@/services/generated'
 import { useVacationsStore } from '@/stores/vacations'
-import type { Range, User, Vacation } from '@/types'
+import type { Draft, Range, User, Vacation } from '@/types'
 
 const { userService, vacationService } = vi.hoisted(() => ({
   userService: { getMe: vi.fn(), searchUsers: vi.fn() },
@@ -38,10 +39,11 @@ interface Opts {
 function mountForm(opts: Opts = {}) {
   setActivePinia(createPinia())
   const findClash = vi.fn(() => opts.clash)
+  const save = vi.fn<(draft: Draft, id?: string) => Promise<void>>().mockResolvedValue(undefined)
   const wrapper = mount(AbsenceForm, {
-    props: { user: opts.user ?? professor, users: MOCK_USERS, edit: opts.edit, ranges: opts.ranges, findClash },
+    props: { user: opts.user ?? professor, users: MOCK_USERS, edit: opts.edit, ranges: opts.ranges, findClash, save },
   })
-  return { wrapper, findClash }
+  return { wrapper, findClash, save }
 }
 
 type Form = ReturnType<typeof mountForm>['wrapper']
@@ -160,51 +162,156 @@ describe('AbsenceForm', () => {
 
   describe('Speichern', () => {
     it('meldet die Abwesenheit mit Person, Zeitraum und Bezeichnung und schließt danach', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await fill(wrapper, '2026-10-05', '2026-10-09')
       await wrapper.get('input[placeholder]').setValue('Ostsee')
       await submit(wrapper)
-      expect(wrapper.emitted('save')).toEqual([[{ userId: professor.id, start: '2026-10-05', end: '2026-10-09', note: 'Ostsee' }, undefined]])
+      expect(save).toHaveBeenCalledExactlyOnceWith({ userId: professor.id, start: '2026-10-05', end: '2026-10-09', note: 'Ostsee' }, undefined)
       expect(wrapper.emitted('done')).toHaveLength(1)
     })
 
     it('erlaubt eine Abwesenheit von einem Tag, Beginn gleich Ende', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await fill(wrapper, '2026-10-05', '2026-10-05')
       await submit(wrapper)
-      expect(wrapper.emitted('save')).toHaveLength(1)
+      expect(save).toHaveBeenCalledTimes(1)
     })
 
     it('speichert mehrere Abwesenheiten nacheinander und schließt einmal', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await buttons(wrapper, 'weitere Abwesenheit')[0]!.trigger('click')
       await fill(wrapper, '2026-10-05', '2026-10-06', 0)
       await fill(wrapper, '2026-10-12', '2026-10-13', 1)
       await submit(wrapper)
-      expect(wrapper.emitted('save')).toHaveLength(2)
+      expect(save).toHaveBeenCalledTimes(2)
       expect(wrapper.emitted('done')).toHaveLength(1)
     })
 
     it('gibt beim Bearbeiten die ID des Eintrags mit', async () => {
-      const { wrapper } = mountForm({ edit: existing('2026-10-05', '2026-10-09') })
+      const { wrapper, save } = mountForm({ edit: existing('2026-10-05', '2026-10-09') })
       await submit(wrapper)
-      expect(wrapper.emitted('save')![0]![1]).toBe('x1')
+      expect(save.mock.calls[0]![1]).toBe('x1')
     })
 
     it('speichert für die im Feld gewählte Person', async () => {
-      const { wrapper } = mountForm({ user: sekretariat })
+      const { wrapper, save } = mountForm({ user: sekretariat })
       await wrapper.get('[aria-label=Person]').setValue(`${jonas.name} (${jonas.email})`)
       await fill(wrapper, '2026-10-05', '2026-10-06')
       await submit(wrapper)
-      expect((wrapper.emitted('save')![0]![0] as { userId: string }).userId).toBe(jonas.id)
+      expect(save.mock.calls[0]![0].userId).toBe(jonas.id)
     })
 
     it('schließt beim Abbrechen, ohne etwas zu speichern', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await fill(wrapper, '2026-10-05', '2026-10-06')
       await buttons(wrapper, 'Abbrechen')[0]!.trigger('click')
       expect(wrapper.emitted('done')).toHaveLength(1)
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Personensuche (Sekretariat, Dekanat)', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it('meldet den getippten Suchtext nach außen, damit die Seite beim Backend sucht', async () => {
+      const { wrapper } = mountForm({ user: sekretariat })
+      await wrapper.get('[aria-label=Person]').setValue('web')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(wrapper.emitted('search')).toEqual([['web']])
+    })
+
+    it('bietet Personen an, die nach einer Suche in users ankommen', async () => {
+      const { wrapper } = mountForm({ user: sekretariat })
+      const before = wrapper.findAll('datalist option').length
+      const neu = { ...jonas, id: 'neu', name: 'Nora Neu', email: 'nora@firma.de' }
+      await wrapper.setProps({ users: [...MOCK_USERS, neu] })
+      expect(wrapper.findAll('datalist option')).toHaveLength(before + 1)
+      expect(wrapper.find('datalist').html()).toContain('Nora Neu (nora@firma.de)')
+    })
+
+    it('zeigt dem Professor keine Personenauswahl und meldet nichts', async () => {
+      const { wrapper } = mountForm()
+      expect(wrapper.find('[aria-label=Person]').exists()).toBe(false)
+      await vi.advanceTimersByTimeAsync(300)
+      expect(wrapper.emitted('search')).toBeUndefined()
+    })
+  })
+
+  describe('Fehler beim Speichern', () => {
+    const alert = (w: Form) => w.find('[role=alert]')
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+    })
+
+    it('zeigt bei einem Konflikt den Text des Backends und bleibt offen', async () => {
+      const { wrapper, save } = mountForm()
+      save.mockRejectedValue(new ConflictError('Überschneidung mit Eintrag 12'))
+      await fill(wrapper, '2026-10-05', '2026-10-06')
+      await submit(wrapper)
+      await flushPromises()
+      expect(alert(wrapper).text()).toContain('Überschneidung mit Eintrag 12')
+      expect(wrapper.emitted('done')).toBeUndefined()
+    })
+
+    it('zeigt bei einem anderen Fehler eine allgemeine Meldung und schreibt ihn ins Log', async () => {
+      const { wrapper, save } = mountForm()
+      save.mockRejectedValue(new Error('500'))
+      await fill(wrapper, '2026-10-05', '2026-10-06')
+      await submit(wrapper)
+      await flushPromises()
+      expect(alert(wrapper).text()).toContain('Speichern fehlgeschlagen')
+      expect(console.error).toHaveBeenCalled()
+      expect(wrapper.emitted('done')).toBeUndefined()
+    })
+
+    it('schließt erst, wenn das Speichern fertig ist', async () => {
+      const { wrapper, save } = mountForm()
+      let finish!: () => void
+      save.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
+      await fill(wrapper, '2026-10-05', '2026-10-06')
+      await submit(wrapper)
+      expect(wrapper.emitted('done')).toBeUndefined()
+      finish()
+      await flushPromises()
+      expect(wrapper.emitted('done')).toHaveLength(1)
+    })
+
+    it('sperrt den Knopf während des Speicherns und speichert bei erneutem Absenden nicht doppelt', async () => {
+      const { wrapper, save } = mountForm()
+      save.mockReturnValue(new Promise<void>(() => {}))
+      await fill(wrapper, '2026-10-05', '2026-10-06')
+      await submit(wrapper)
+      expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined()
+      await submit(wrapper)
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('gibt den Knopf nach einem Fehler wieder frei', async () => {
+      const { wrapper, save } = mountForm()
+      save.mockRejectedValue(new Error('500'))
+      await fill(wrapper, '2026-10-05', '2026-10-06')
+      await submit(wrapper)
+      await flushPromises()
+      expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeUndefined()
+    })
+
+    it('legt bei mehreren Abwesenheiten die bereits gespeicherten nach einem Fehler nicht noch einmal an', async () => {
+      const { wrapper, save } = mountForm()
+      save.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ConflictError('Konflikt'))
+      await buttons(wrapper, 'weitere Abwesenheit')[0]!.trigger('click')
+      await fill(wrapper, '2026-10-05', '2026-10-06', 0)
+      await fill(wrapper, '2026-10-12', '2026-10-13', 1)
+      await submit(wrapper)
+      await flushPromises()
+      expect(dateInputs(wrapper)).toHaveLength(2) // nur die zweite Abwesenheit bleibt stehen
+      expect(dateInputs(wrapper)[0]!.element).toHaveProperty('value', '2026-10-12')
+      save.mockResolvedValue(undefined)
+      await submit(wrapper)
+      await flushPromises()
+      expect(save).toHaveBeenCalledTimes(3)
+      expect(save.mock.calls[2]![0].start).toBe('2026-10-12')
+      expect(wrapper.emitted('done')).toHaveLength(1)
     })
   })
 
@@ -212,10 +319,10 @@ describe('AbsenceForm', () => {
     const alert = (w: Form) => w.find('[role=alert]')
 
     it('verlangt Beginn und Ende', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await submit(wrapper)
       expect(alert(wrapper).text()).toContain('Bitte Beginn und Ende angeben.')
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
     })
 
     it('verlangt auch das Ende, wenn nur der Beginn gesetzt ist', async () => {
@@ -226,28 +333,28 @@ describe('AbsenceForm', () => {
     })
 
     it('lehnt ein Ende vor dem Beginn ab', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await fill(wrapper, '2026-10-09', '2026-10-05')
       await submit(wrapper)
       expect(alert(wrapper).text()).toContain('Das Ende darf nicht vor dem Beginn liegen.')
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
     })
 
     it('verlangt im Sekretariat eine gültige Person', async () => {
-      const { wrapper } = mountForm({ user: sekretariat })
+      const { wrapper, save } = mountForm({ user: sekretariat })
       await wrapper.get('[aria-label=Person]').setValue('Anna Bec')
       await fill(wrapper, '2026-10-05', '2026-10-06')
       await submit(wrapper)
       expect(alert(wrapper).text()).toContain('Bitte eine Person wählen.')
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
     })
 
     it('weist auf eine Überschneidung mit einem bestehenden Eintrag hin und speichert nicht', async () => {
-      const { wrapper, findClash } = mountForm({ clash: existing('2026-10-07', '2026-10-09') })
+      const { wrapper, findClash, save } = mountForm({ clash: existing('2026-10-07', '2026-10-09') })
       await fill(wrapper, '2026-10-05', '2026-10-08')
       await submit(wrapper)
       expect(alert(wrapper).text()).toContain('Überschneidung mit bestehender Abwesenheit (07.10.2026 – 09.10.2026).')
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
       expect(findClash).toHaveBeenCalledWith(professor.id, expect.objectContaining({ start: '2026-10-05', end: '2026-10-08' }), undefined)
     })
 
@@ -258,22 +365,22 @@ describe('AbsenceForm', () => {
     })
 
     it('lehnt Abwesenheiten ab, die sich im Formular untereinander überschneiden', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await buttons(wrapper, 'weitere Abwesenheit')[0]!.trigger('click')
       await fill(wrapper, '2026-10-05', '2026-10-09', 0)
       await fill(wrapper, '2026-10-08', '2026-10-12', 1)
       await submit(wrapper)
       expect(alert(wrapper).text()).toContain('Die eingegebenen Abwesenheiten überschneiden sich.')
-      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(save).not.toHaveBeenCalled()
     })
 
     it('erlaubt Abwesenheiten, die direkt aneinander grenzen', async () => {
-      const { wrapper } = mountForm()
+      const { wrapper, save } = mountForm()
       await buttons(wrapper, 'weitere Abwesenheit')[0]!.trigger('click')
       await fill(wrapper, '2026-10-05', '2026-10-09', 0)
       await fill(wrapper, '2026-10-10', '2026-10-12', 1)
       await submit(wrapper)
-      expect(wrapper.emitted('save')).toHaveLength(2)
+      expect(save).toHaveBeenCalledTimes(2)
     })
 
     it('blendet die Meldung bei der nächsten Eingabe aus', async () => {

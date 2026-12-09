@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import PersonPicker from './PersonPicker.vue'
 import { useHolidays } from '@/composables/useHolidays'
+import { ConflictError } from '@/services/errors'
 import { fmt } from '@/utils/dates'
 import { isAdmin, selectableUsers } from '@/utils/access'
 import { btnCls, inputCls } from '@/utils/styles'
@@ -14,8 +15,10 @@ const props = defineProps<{
   ranges?: Range[] // vorbelegte Zeiträume, z. B. aus der Kalenderauswahl
   // Vorprüfung auf Überschneidung, kommt vom Store (das Backend prüft erneut)
   findClash: (userId: string, range: Range, exceptId?: string) => Vacation | undefined
+  // Speichert einen Eintrag über das Backend. Wirft bei einem Fehler, zum Beispiel ConflictError bei 409.
+  save: (draft: Draft, id?: string) => Promise<void>
 }>()
-const emit = defineEmits<{ save: [draft: Draft, id?: string]; done: [] }>()
+const emit = defineEmits<{ done: []; search: [text: string] }>()
 
 const { workdays } = useHolidays()
 const uid = useId()
@@ -26,9 +29,10 @@ let itemKey = 0
 const newItem = (r?: Range): Item => ({ key: ++itemKey, start: r?.start ?? '', end: r?.end ?? '', note: '' })
 
 const admin = isAdmin(props.user)
-const staff = selectableUsers(props.user, props.users)
+// Ein computed, denn Suchtreffer kommen nachträglich in props.users hinzu
+const staff = computed(() => selectableUsers(props.user, props.users))
 // Sekretariat trägt nur für andere ein, alle anderen zunächst für sich selbst
-const userId = ref(props.edit?.userId ?? (props.user.role === 'sekretariat' ? (staff[0]?.id ?? props.user.id) : props.user.id))
+const userId = ref(props.edit?.userId ?? (props.user.role === 'sekretariat' ? (staff.value[0]?.id ?? props.user.id) : props.user.id))
 
 /** Beim Bearbeiten der Eintrag selbst, sonst die vorbelegten Zeiträume (Kalenderauswahl) oder ein leerer Eintrag. */
 function initialItems(): Item[] {
@@ -38,6 +42,7 @@ function initialItems(): Item[] {
 }
 const items = ref<Item[]>(initialItems())
 const msg = ref('')
+const busy = ref(false)
 
 const valid = computed(() => items.value.filter((it) => it.start && it.end && it.end >= it.start))
 const total = computed(() => valid.value.reduce((n, it) => n + workdays(it.start, it.end), 0))
@@ -67,11 +72,26 @@ function check(): string {
   return ''
 }
 
-function submit() {
+/**
+ * Speichert die Einträge nacheinander. Gespeicherte verschwinden aus dem Formular, damit ein zweiter Versuch
+ * nach einem Fehler sie nicht doppelt anlegt. Bei einem Fehler bleibt das Formular offen und zeigt ihn an.
+ */
+async function submit() {
   msg.value = check()
-  if (msg.value) return
-  items.value.forEach(({ start, end, note }) => emit('save', { userId: userId.value, start, end, note }, props.edit?.id))
-  emit('done')
+  if (msg.value || busy.value) return
+  busy.value = true
+  try {
+    for (const it of [...items.value]) {
+      await props.save({ userId: userId.value, start: it.start, end: it.end, note: it.note }, props.edit?.id)
+      removeItem(it.key)
+    }
+    emit('done')
+  } catch (e) {
+    if (!(e instanceof ConflictError)) console.error(e)
+    msg.value = e instanceof ConflictError ? e.message : 'Speichern fehlgeschlagen. Bitte später erneut versuchen.'
+  } finally {
+    busy.value = false
+  }
 }
 const removeItem = (key: number) => (items.value = items.value.filter((x) => x.key !== key))
 const fieldId = (it: Item, name: string) => `${uid}-${name}-${it.key}`
@@ -81,7 +101,7 @@ const fieldId = (it: Item, name: string) => `${uid}-${name}-${it.key}`
   <form class="space-y-4" novalidate @submit.prevent="submit" @input="msg = ''">
     <div v-if="admin">
       <label :for="`${uid}-person`" class="mb-1.5 block text-xs text-fg/70">Person</label>
-      <PersonPicker :id="`${uid}-person`" v-model="userId" :users="staff" />
+      <PersonPicker :id="`${uid}-person`" v-model="userId" :users="staff" @search="(text) => emit('search', text)" />
     </div>
 
     <div class="-mx-1 max-h-[55vh] space-y-3 overflow-y-auto px-1">
@@ -132,7 +152,7 @@ const fieldId = (it: Item, name: string) => `${uid}-${name}-${it.key}`
       <span data-testid="summary" class="text-sm text-fg/60">{{ summary }}</span>
       <div class="flex gap-2">
         <button type="button" class="rounded-lg border border-fg/20 px-4 py-2.5 text-sm transition hover:bg-fg/5" @click="emit('done')">Abbrechen</button>
-        <button type="submit" :class="btnCls">{{ submitLabel }}</button>
+        <button type="submit" :disabled="busy" :class="[btnCls, busy && 'opacity-60']">{{ submitLabel }}</button>
       </div>
     </div>
   </form>

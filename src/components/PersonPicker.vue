@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { inputCls } from '@/utils/styles'
 import type { User } from '@/types'
 
@@ -7,6 +7,8 @@ import type { User } from '@/types'
 // Das Ergebnis ist die ID der Person (v-model). Ist der Text keiner Person zuzuordnen, ist es ein leerer Text.
 const props = defineProps<{ users: User[] }>()
 const model = defineModel<string>({ required: true })
+// Meldet den getippten Text, damit die Seite beim Backend nach Personen sucht. Die Treffer kommen über users zurück.
+const emit = defineEmits<{ search: [text: string] }>()
 
 // Attribute von außen (zum Beispiel id für ein label) gehören an das Textfeld, nicht an den umgebenden div
 defineOptions({ inheritAttrs: false })
@@ -37,9 +39,20 @@ watch(
 
 const invalid = computed(() => text.value.trim() !== '' && !match(text.value))
 
+// Die Suche wartet kurz, bis nicht mehr getippt wird, damit nicht jede Taste eine Anfrage auslöst
+const SEARCH_DELAY_MS = 250
+let timer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(timer))
+
 function onInput(e: Event) {
   text.value = (e.target as HTMLInputElement).value
-  model.value = match(text.value)?.id ?? ''
+  const picked = match(text.value)
+  model.value = picked?.id ?? ''
+  clearTimeout(timer)
+  const term = text.value.trim()
+  // Kein Suchtext, oder die Person ist schon eindeutig gewählt: nichts zu suchen
+  if (!term || picked) return
+  timer = setTimeout(() => emit('search', term), SEARCH_DELAY_MS)
 }
 </script>
 

@@ -11,7 +11,9 @@ export const mockUserService: UserService = {
     return toUser(dto, mockAnnualDays(dto))
   },
 
+  // Wie das Backend: Die Suche verlangt mindestens ein Zeichen (OpenAPI: minLength 1), sonst 400
   async searchUsers(search) {
+    if (!search) throw new Error('search muss mindestens ein Zeichen enthalten')
     const q = search.toLowerCase()
     return MOCK_USER_DTOS.filter(
       (d) => d.first_name.toLowerCase().includes(q) || d.last_name.toLowerCase().includes(q),
