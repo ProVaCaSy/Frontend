@@ -40,6 +40,7 @@ export function toUser(d: ApiUser, annualDays = 0): User {
  * Die ID der API ist eine Zahl, im Frontend ein Text. Die Bezeichnung (title) ist optional und wird zur Notiz.
  */
 export function toVacation(a: ApiAbsence): Vacation {
+  const userName = [a.user_first_name, a.user_last_name].filter(Boolean).join(' ')
   return {
     id: String(a.id),
     userId: a.user_id,
@@ -47,7 +48,18 @@ export function toVacation(a: ApiAbsence): Vacation {
     end: a.end_date,
     note: a.title ?? '',
     status: a.status,
+    // Den Namen liefert das Backend mit. Fehlt er, bleibt das Feld weg.
+    ...(userName && { userName }),
   }
+}
+
+/**
+ * Macht aus dem Namen an einer Abwesenheit eine bekannte Person, damit Kalender und Tabellen den Namen
+ * auch von Kollegen anzeigen können. Ohne Rolle, damit die Person nicht in der Personenauswahl auftaucht.
+ */
+export function userFromVacation(v: Vacation): User | null {
+  if (!v.userName) return null
+  return { id: v.userId, name: v.userName, email: '', role: null, color: colorFor(v.userId), annualDays: 0 }
 }
 
 /**

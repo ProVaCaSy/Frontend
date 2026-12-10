@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { userService, vacationService } from '@/services'
+import { userFromVacation } from '@/services/mappers'
 import { AbsenceStatus } from '@/services/generated'
 import type { Draft, Range, User, Vacation } from '@/types'
 
@@ -34,11 +35,26 @@ export const useVacationsStore = defineStore('vacations', () => {
    * Bekannte Personen für Namen und Personenauswahl. Die API hat keine Liste aller Benutzer, nur die Suche
    * (GET /users?search=, mindestens ein Zeichen, nur Sekretariat und Dekan). Deshalb sind hier nur die angemeldete
    * Person und die Treffer bisheriger Suchen bekannt. Ein Eintrag mit derselben ID wird ersetzt.
-   * OFFEN: Für die Namen anderer im Kalender fehlt noch ein Weg (zum Beispiel der Name in der Antwort von GET /absences).
+   * Dazu kommen die Personen aus den geladenen Abwesenheiten, siehe rememberNames.
    */
   function rememberUsers(list: User[]) {
     const ids = new Set(list.map((u) => u.id))
     users.value = [...users.value.filter((u) => !ids.has(u.id)), ...list]
+  }
+
+  /**
+   * Merkt sich die Namen aus geladenen Abwesenheiten (GET /absences liefert sie mit), damit Kalender,
+   * Übersicht und Anträge auch Kollegen benennen können. Bereits bekannte Personen bleiben unverändert,
+   * weil sie mehr Angaben haben (Rolle, E-Mail).
+   */
+  function rememberNames(list: Vacation[]) {
+    const known = new Set(users.value.map((u) => u.id))
+    const added = new Map<string, User>()
+    for (const v of list) {
+      const u = userFromVacation(v)
+      if (u && !known.has(u.id)) added.set(u.id, u)
+    }
+    if (added.size) users.value = [...users.value, ...added.values()]
   }
 
   /**
@@ -60,6 +76,7 @@ export const useVacationsStore = defineStore('vacations', () => {
   function merge(fetched: Vacation[]) {
     const ids = new Set(fetched.map((v) => v.id))
     vacations.value = [...vacations.value.filter((v) => !ids.has(v.id)), ...fetched]
+    rememberNames(fetched)
   }
 
   /** Lädt die Feiertage der Jahre im Zeitraum und der Jahre, in die ein Eintrag hineinreicht. */
@@ -121,6 +138,7 @@ export const useVacationsStore = defineStore('vacations', () => {
   async function add(d: Draft) {
     const created = await vacationService.createVacation(d)
     vacations.value.push(created)
+    rememberNames([created])
     return created
   }
   async function update(id: string, d: Draft) {
