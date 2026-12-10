@@ -108,7 +108,7 @@ describe('ApplicationsView', () => {
       await flushPromises()
       expect(vacationService.approveVacation).toHaveBeenCalledExactlyOnceWith('2')
       expect(rowNames(v)).toEqual([anna.name])
-      expect(v.wrapper.get('[role=status]').text()).toBe(`Antrag von ${jonas.name} genehmigt.`)
+      expect(v.wrapper.get('output').text()).toBe(`Antrag von ${jonas.name} genehmigt.`)
     })
 
     it('zeigt bei einem Konflikt den Hinweis und lädt die Liste neu', async () => {
@@ -139,7 +139,7 @@ describe('ApplicationsView', () => {
       await inRow(v, 0, 'Genehmigen').trigger('click')
       await flushPromises()
       expect(v.wrapper.find('[role=alert]').exists()).toBe(false)
-      expect(v.wrapper.find('[role=status]').exists()).toBe(true)
+      expect(v.wrapper.find('output').exists()).toBe(true)
     })
 
     it('sperrt die Knöpfe, solange die Entscheidung läuft', async () => {
@@ -164,7 +164,7 @@ describe('ApplicationsView', () => {
       await flushPromises()
       expect(vacationService.rejectVacation).toHaveBeenCalledExactlyOnceWith('1')
       expect(rowNames(v)).toEqual([jonas.name])
-      expect(v.wrapper.get('[role=status]').text()).toBe(`Antrag von ${anna.name} abgelehnt.`)
+      expect(v.wrapper.get('output').text()).toBe(`Antrag von ${anna.name} abgelehnt.`)
     })
 
     it('zeigt bei einem Fehler eine Meldung und lässt den Antrag stehen', async () => {
@@ -200,7 +200,7 @@ describe('ApplicationsView', () => {
       await flushPromises()
       expect(vacationService.approveAllVacations).toHaveBeenCalledOnce()
       expect(rowNames(v)).toEqual([])
-      expect(v.wrapper.get('[role=status]').text()).toBe('2 Anträge genehmigt.')
+      expect(v.wrapper.get('output').text()).toBe('2 Anträge genehmigt.')
       expect(v.wrapper.find('[role=alertdialog]').exists()).toBe(false)
     })
 

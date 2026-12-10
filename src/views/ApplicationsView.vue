@@ -89,7 +89,7 @@ async function approveAll() {
 
     <div v-if="loadError" role="alert" class="rounded-xl bg-danger px-4 py-3 text-sm text-danger-fg">{{ loadError }}</div>
     <div v-if="error" role="alert" class="rounded-xl bg-danger px-4 py-3 text-sm text-danger-fg">{{ error }}</div>
-    <p v-if="notice" role="status" class="text-sm text-fg/80">{{ notice }}</p>
+    <output v-if="notice" class="block text-sm text-fg/80">{{ notice }}</output>
 
     <ApplicationsTable :rows="rows" :users="store.users" :busy="busy" @approve="approve" @reject="reject" />
   </section>
