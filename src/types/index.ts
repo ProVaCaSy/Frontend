@@ -22,6 +22,7 @@ export interface Vacation {
   end: string // YYYY-MM-DD, inklusive
   note: string
   status: Status
+  userName?: string
 }
 
 /** Eingabe im Formular: noch ohne ID und Status. */

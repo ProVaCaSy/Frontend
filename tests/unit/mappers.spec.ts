@@ -6,7 +6,7 @@ import {
   type StatisticsResponse as ApiStatistics,
   type User as ApiUser,
 } from '@/services/generated'
-import { toStatistics, toUser, toVacation } from '@/services/mappers'
+import { toStatistics, toUser, toVacation, userFromVacation } from '@/services/mappers'
 
 const base: Omit<ApiUser, 'role'> = { id: 'abc', first_name: 'Anna', last_name: 'Becker', email: 'a@b.de' }
 
@@ -162,5 +162,24 @@ describe('toStatistics', () => {
 
   it('liefert ohne Personen eine leere Liste', () => {
     expect(toStatistics(api([])).users).toEqual([])
+  })
+})
+
+describe('Name der Person an der Abwesenheit', () => {
+  it('übernimmt Vor- und Nachname aus der API', () => {
+    expect(toVacation({ ...absence, user_first_name: 'Paul', user_last_name: 'Albrecht' }).userName).toBe('Paul Albrecht')
+  })
+
+  it('lässt das Feld weg, wenn die API keinen Namen liefert', () => {
+    expect('userName' in toVacation(absence)).toBe(false)
+  })
+
+  it('macht daraus eine bekannte Person ohne Rolle', () => {
+    const v = toVacation({ ...absence, user_first_name: 'Paul', user_last_name: 'Albrecht' })
+    expect(userFromVacation(v)).toMatchObject({ id: 'u1', name: 'Paul Albrecht', role: null })
+  })
+
+  it('liefert keine Person, wenn der Name fehlt', () => {
+    expect(userFromVacation(toVacation(absence))).toBeNull()
   })
 })

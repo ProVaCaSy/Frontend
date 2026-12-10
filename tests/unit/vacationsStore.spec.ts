@@ -445,3 +445,29 @@ describe('vacations-Store', () => {
     })
   })
 })
+
+describe('vacations-Store: Namen aus Abwesenheiten', () => {
+  const range = { start: '2026-10-01', end: '2026-10-31' }
+
+  it('kennt nach dem Laden den Namen von Kollegen', async () => {
+    vacationService.getVacations.mockResolvedValue([vac('7', '2026-10-05', '2026-10-07', { userId: 'u2', userName: 'Paul Albrecht' })])
+    const store = useVacationsStore()
+    await store.loadRange(range)
+    expect(store.nameOf('u2')).toBe('Paul Albrecht')
+  })
+
+  it('ändert eine bereits bekannte Person nicht', async () => {
+    vacationService.getVacations.mockResolvedValue([vac('7', '2026-10-05', '2026-10-07', { userName: 'Anderer Name' })])
+    const store = useVacationsStore()
+    store.rememberUsers([anna])
+    await store.loadRange(range)
+    expect(store.users).toEqual([anna])
+  })
+
+  it('merkt sich auch den Namen eines neu angelegten Eintrags', async () => {
+    vacationService.createVacation.mockResolvedValue(vac('8', '2026-10-05', '2026-10-07', { userId: 'u3', userName: 'Petra Brandt' }))
+    const store = useVacationsStore()
+    await store.add(draft)
+    expect(store.nameOf('u3')).toBe('Petra Brandt')
+  })
+})
