@@ -19,7 +19,8 @@ const { form, open, close, save, findOverlap } = useAbsenceForm()
 // Nach dem Speichern ändert sich der Resturlaub, deshalb wird die Statistik neu geladen
 async function saveAndRefresh(...args: Parameters<typeof save>) {
   await save(...args)
-  void statistics.load()
+  // load() fängt Fehler selbst ab (failed im Store), das Warten ist deshalb gefahrlos
+  await statistics.load()
 }
 
 // Die API liefert Abwesenheiten nur für einen Zeitraum. Der Kalender meldet, welcher gerade sichtbar ist.
