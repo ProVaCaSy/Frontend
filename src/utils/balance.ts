@@ -11,13 +11,15 @@ export type BalanceInfo = Pick<VacationBalance, 'remaining' | 'entitlement' | 'o
  * Der Resturlaub als kleines HTML-Stück für die Kopfzeile des Kalenders. FullCalendar nimmt für eigene Elemente
  * nur HTML oder DOM-Knoten, deshalb steht der Text hier und nicht in einer Vue-Komponente.
  * Es kommen nur Zahlen hinein, Eingaben von Benutzern gibt es hier nicht.
- * Die API meldet Überplanung selbst (overplanned). Der Rest wird dann negativ, der Text nennt die Tage darüber.
+ * Die API meldet Überplanung selbst (overplanned), der Rest ist dann negativ. Zu viel Rest und Überplanung zeigt
+ * je ein Schild hinter dem Text. Es trägt das Wort, damit die Aussage nicht nur an der Farbe hängt.
+ * Bei Überplanung ist auch der Text rot.
  */
 export function balanceHtml(b: BalanceInfo): string {
-  const over = Math.max(0, -b.remaining)
+  const badge = 'ml-2 rounded-md px-2 py-0.5 text-sm font-medium'
+  let hint = ''
+  if (b.overplanned) hint = ` <span class="${badge} bg-danger text-danger-fg">überplant</span>`
+  else if (isUnderplanned(b.remaining)) hint = ` <span class="${badge} bg-accent/20">unterplant</span>`
   const tone = b.overplanned ? 'text-danger' : 'text-fg'
-  const note = b.overplanned ? ` (um ${over} ${over === 1 ? 'Tag' : 'Tage'} überplant)` : ''
-  // Unterplant: ein Hinweis mit eigenem Hintergrund, damit er nicht nur über die Farbe wirkt
-  const under = isUnderplanned(b.remaining) ? ' <span class="ml-2 rounded-md bg-accent/20 px-2 py-0.5 text-sm font-medium">unterplant</span>' : ''
-  return `<span data-testid="balance" class="text-base font-semibold ${tone}">Resturlaub ${b.year}: <strong>${b.remaining}</strong> von ${b.entitlement} Tagen${note}${under}</span>`
+  return `<span data-testid="balance" class="text-base font-semibold ${tone}">Resturlaub ${b.year}: <strong>${b.remaining}</strong> von ${b.entitlement} Tagen${hint}</span>`
 }

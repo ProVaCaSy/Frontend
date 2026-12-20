@@ -24,20 +24,27 @@ describe('balanceHtml', () => {
     expect(text(info({ year: 2031 }))).toContain('Resturlaub 2031:')
   })
 
-  it('bleibt bei genug Urlaub in der normalen Farbe ohne Hinweis', () => {
-    const el = render(info())
-    expect(el.classList).not.toContain('text-danger')
-    expect(el.textContent).not.toContain('überplant')
+  it('bleibt bei Rest bis 15 Tagen ohne Schild', () => {
+    expect(render(info()).querySelector('span')).toBeNull()
+    expect(render(info({ remaining: 15 })).querySelector('span')).toBeNull()
   })
 
-  it('zeigt bei Überplanung die Tage darüber in Rot', () => {
+  it('zeigt bei Überplanung den negativen Rest und ein rotes Schild "überplant"', () => {
     const b = info({ remaining: -3, overplanned: true })
-    expect(render(b).classList).toContain('text-danger')
-    expect(text(b)).toBe('Resturlaub 2026: -3 von 30 Tagen (um 3 Tage überplant)')
+    expect(text(b)).toBe('Resturlaub 2026: -3 von 30 Tagen überplant')
+    const badge = render(b).querySelector('span')!
+    expect(badge.textContent).toBe('überplant')
+    expect(badge.classList).toContain('bg-danger')
   })
 
-  it('sagt bei einem Tag darüber "Tag" im Singular', () => {
-    expect(text(info({ remaining: -1, overplanned: true }))).toContain('(um 1 Tag überplant)')
+  it('schreibt bei Überplanung auch den Text in Rot, sonst in der normalen Farbe', () => {
+    expect(render(info({ remaining: -3, overplanned: true })).classList).toContain('text-danger')
+    expect(render(info()).classList).not.toContain('text-danger')
+    expect(render(info({ remaining: 20 })).classList).not.toContain('text-danger')
+  })
+
+  it('nennt bei Überplanung nicht mehr die Zahl der Tage darüber', () => {
+    expect(text(info({ remaining: -1, overplanned: true }))).not.toContain('um 1 Tag')
   })
 
   it('zeigt bei mehr als 15 Tagen Rest den Hinweis unterplant', () => {
@@ -49,13 +56,13 @@ describe('balanceHtml', () => {
   })
 
   it('zeigt unterplant nicht in Rot und nie zusammen mit überplant', () => {
-    expect(render(info({ remaining: 20 })).classList).not.toContain('text-danger')
+    expect(render(info({ remaining: 20 })).querySelector('span')!.classList).not.toContain('bg-danger')
     expect(text(info({ remaining: -2, overplanned: true }))).not.toContain('unterplant')
   })
 
   it('zeigt Rest 0 ohne Warnung', () => {
     const b = info({ remaining: 0 })
     expect(text(b)).toBe('Resturlaub 2026: 0 von 30 Tagen')
-    expect(render(b).classList).not.toContain('text-danger')
+    expect(render(b).querySelector('span')).toBeNull()
   })
 })
