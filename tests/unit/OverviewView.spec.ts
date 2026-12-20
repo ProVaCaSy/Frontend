@@ -115,6 +115,12 @@ describe('OverviewView', () => {
       expect(notes(v)).toEqual(['Ostsee', 'Familie', 'Absage'])
     })
 
+    it('sucht nur nach der Bezeichnung, denn die eigenen Einträge tragen immer den eigenen Namen', async () => {
+      const v = mountView()
+      await flushPromises()
+      expect(v.wrapper.get('#overview-text').attributes('placeholder')).toBe('Bezeichnung')
+    })
+
     it('hat keine Spalte Person', async () => {
       const v = mountView()
       await flushPromises()
@@ -130,6 +136,12 @@ describe('OverviewView', () => {
   })
 
   describe('Sekretariat', () => {
+    it('sucht nach Name oder Bezeichnung', async () => {
+      const v = mountView(sekretariat)
+      await flushPromises()
+      expect(v.wrapper.get('#overview-text').attributes('placeholder')).toBe('Name oder Bezeichnung')
+    })
+
     it('sieht alle Einträge mit Spalte Person', async () => {
       const v = mountView(sekretariat)
       await flushPromises()

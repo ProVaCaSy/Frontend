@@ -79,7 +79,7 @@ const label = 'mb-1.5 block text-xs text-fg/70'
     >
       <div class="col-span-2 md:col-span-1 xl:px-3" :class="{ 'xl:col-span-2': admin }">
         <label for="overview-text" :class="label">Suche</label>
-        <input id="overview-text" v-model="filter.text" type="search" placeholder="Name oder Bezeichnung" :class="inputCls" />
+        <input id="overview-text" v-model="filter.text" type="search" :placeholder="admin ? 'Name oder Bezeichnung' : 'Bezeichnung'" :class="inputCls" />
       </div>
       <div class="xl:px-3">
         <label for="overview-from" :class="label">Von</label>
