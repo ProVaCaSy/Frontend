@@ -45,7 +45,10 @@ const rows = computed(() => {
   const mine = admin.value ? store.vacations : store.vacations.filter((v) => v.userId === auth.user?.id)
   // Der geladene Zeitraum ist zugleich die Obergrenze: Einträge, die der Kalender für andere Monate geladen hat, bleiben draußen
   const limited = { ...filter, from: range.value.start, to: range.value.end }
-  return sortVacations(filterVacations(mine, limited, store.nameOf))
+  // Ein Professor sieht nur eigene Einträge und sucht deshalb nur in der Bezeichnung. Mit dem eigenen Namen im Suchtext
+  // blieben sonst alle Einträge stehen, und schon wenige Buchstaben daraus würden alle treffen.
+  const nameOf = admin.value ? store.nameOf : () => ''
+  return sortVacations(filterVacations(mine, limited, nameOf))
 })
 
 const filtered = computed(() => !!(filter.text.trim() || filter.status || filter.from || filter.to))

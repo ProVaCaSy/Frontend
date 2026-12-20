@@ -121,6 +121,16 @@ describe('OverviewView', () => {
       expect(v.wrapper.get('#overview-text').attributes('placeholder')).toBe('Bezeichnung')
     })
 
+    it('findet beim Suchen nur die Bezeichnung und nicht den eigenen Namen', async () => {
+      const v = mountView()
+      await flushPromises()
+      await type(v, '#overview-text', professor.name.split(' ')[0]!.toLowerCase())
+      expect(notes(v)).toEqual([])
+      expect(v.wrapper.text()).toContain('Keine Einträge gefunden.')
+      await type(v, '#overview-text', 'ostsee')
+      expect(notes(v)).toEqual(['Ostsee'])
+    })
+
     it('hat keine Spalte Person', async () => {
       const v = mountView()
       await flushPromises()
