@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isUnderplanned } from '@/utils/balance'
 import type { User, VacationBalance } from '@/types'
 
 const props = defineProps<{ rows: VacationBalance[]; users: User[] }>()
@@ -34,11 +35,12 @@ const totalMonth = (i: number) => total((r) => r.byMonth[i] ?? 0)
           v-for="r in sorted"
           :key="r.userId"
           data-testid="row"
-          :class="['border-b border-fg/5', r.overplanned ? 'bg-danger/10 font-medium text-danger' : '']"
+          :class="['border-b border-fg/5', r.overplanned ? 'bg-danger/10 font-medium text-danger' : isUnderplanned(r.remaining) ? 'bg-accent/10' : '']"
         >
           <th scope="row" class="px-3 py-2 text-left font-normal">
             {{ r.name }}
             <span v-if="r.overplanned" class="ml-1 text-xs">(überplant)</span>
+            <span v-else-if="isUnderplanned(r.remaining)" class="ml-1 text-xs">(unterplant)</span>
           </th>
           <td class="px-3 py-2 text-right">{{ r.entitlement }}</td>
           <td class="px-3 py-2 text-right">{{ r.used }}</td>

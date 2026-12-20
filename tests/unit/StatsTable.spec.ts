@@ -9,8 +9,8 @@ const users = [user('a', 'Anna Becker'), user('b', 'Ben Weber'), user('c', 'Clar
 const row = (userId: string, extra: Partial<VacationBalance> = {}): VacationBalance => ({
   userId,
   entitlement: 30,
-  used: 8,
-  remaining: 22,
+  used: 18,
+  remaining: 12,
   overplanned: false,
   byMonth: [0, 0, 0, 0, 0, 0, 3, 5, 0, 0, 0, 0],
   ...extra,
@@ -22,7 +22,7 @@ const cells = (tr: { findAll: (s: string) => { text: () => string }[] }) => tr.f
 describe('StatsTable', () => {
   it('zeigt Name, Anspruch, genommene Tage, Rest und die zwölf Monate', () => {
     const w = show([row('a')])
-    expect(cells(w.get('[data-testid=row]'))).toEqual(['Anna Becker', '30', '8', '22', '·', '·', '·', '·', '·', '·', '3', '5', '·', '·', '·', '·'])
+    expect(cells(w.get('[data-testid=row]'))).toEqual(['Anna Becker', '30', '18', '12', '·', '·', '·', '·', '·', '·', '3', '5', '·', '·', '·', '·'])
   })
 
   it('beschriftet die Spalten', () => {
@@ -51,6 +51,20 @@ describe('StatsTable', () => {
     expect(normal!.text()).not.toContain('überplant')
   })
 
+  it('markiert bei mehr als 15 Tagen Rest als unterplant, mit Text und leichtem Hintergrund', () => {
+    const w = show([row('a', { used: 14, remaining: 16 }), row('b')])
+    const [under, normal] = w.findAll('[data-testid=row]')
+    expect(under!.text()).toContain('(unterplant)')
+    expect(under!.classes()).toContain('bg-accent/10')
+    expect(under!.classes()).not.toContain('text-danger')
+    expect(normal!.text()).not.toContain('unterplant')
+    expect(normal!.classes()).not.toContain('bg-accent/10')
+  })
+
+  it('zeigt genau 15 Tage Rest noch nicht als unterplant', () => {
+    expect(show([row('a', { used: 15, remaining: 15 })]).get('[data-testid=row]').text()).not.toContain('unterplant')
+  })
+
   it('zeigt negative Reste mit Vorzeichen', () => {
     const w = show([row('a', { used: 33, remaining: -3, overplanned: true })])
     expect(cells(w.get('[data-testid=row]'))[3]).toBe('-3')
@@ -58,7 +72,7 @@ describe('StatsTable', () => {
 
   it('bildet die Summenzeile über alle Personen', () => {
     const w = show([row('a'), row('b', { used: 10, remaining: 20, byMonth: [1, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0] })])
-    expect(cells(w.get('[data-testid=total]'))).toEqual(['Summe', '60', '18', '42', '1', '·', '·', '·', '·', '·', '5', '5', '·', '·', '·', '·'])
+    expect(cells(w.get('[data-testid=total]'))).toEqual(['Summe', '60', '28', '32', '1', '·', '·', '·', '·', '·', '5', '5', '·', '·', '·', '·'])
   })
 
   it('zeigt ohne Zeilen einen Hinweis und keine Summe', () => {

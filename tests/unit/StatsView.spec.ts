@@ -25,8 +25,8 @@ const thisYear = new Date().getFullYear()
 const balance = (userId: string, extra: Partial<VacationBalance> = {}): VacationBalance => ({
   userId,
   entitlement: 30,
-  used: 8,
-  remaining: 22,
+  used: 18,
+  remaining: 12,
   overplanned: false,
   byMonth: Array(12).fill(0),
   ...extra,
@@ -58,7 +58,7 @@ describe('StatsView', () => {
       const w = mountView(professor)
       await flushPromises()
       expect(w.get('h1').text()).toBe(`Meine Statistik ${thisYear}`)
-      expect(w.findAll('[data-testid=own] > div').map((t) => t.text())).toEqual(['Anspruch30', 'Genommen8', 'Rest22'])
+      expect(w.findAll('[data-testid=own] > div').map((t) => t.text())).toEqual(['Anspruch30', 'Genommen18', 'Rest12'])
     })
 
     it('fragt das laufende Jahr ohne Jahresangabe ab und zeigt weder Jahreswechsel noch Tabelle', async () => {
@@ -70,7 +70,15 @@ describe('StatsView', () => {
       expect(w.find('[aria-label=Ansicht]').exists()).toBe(false)
     })
 
-    it('markiert bei Überplanung den Rest rot', async () => {
+    it('markiert den Rest bei mehr als 15 Tagen als unterplant, nicht rot', async () => {
+      statisticsService.getStatistics.mockResolvedValue(stats(thisYear, balance(professor.id, { used: 10, remaining: 20 })))
+      const w = mountView(professor)
+      await flushPromises()
+      expect(w.get('[data-testid=own]').text()).toContain('unterplant')
+      expect(w.get('[data-testid=own]').html()).not.toContain('text-danger')
+    })
+
+    it('markiert den Rest bei Überplanung rot', async () => {
       statisticsService.getStatistics.mockResolvedValue(stats(thisYear, balance(professor.id, { used: 33, remaining: -3, overplanned: true })))
       const w = mountView(professor)
       await flushPromises()

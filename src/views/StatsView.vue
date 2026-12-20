@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useStatisticsStore } from '@/stores/statistics'
 import { useVacationsStore } from '@/stores/vacations'
 import { ROLES } from '@/utils/access'
+import { isUnderplanned } from '@/utils/balance'
 
 const auth = useAuthStore()
 const statistics = useStatisticsStore()
@@ -24,9 +25,9 @@ const own = computed(() => statistics.own)
 const tiles = computed(() =>
   own.value
     ? [
-        { label: 'Anspruch', value: own.value.entitlement, over: false },
-        { label: 'Genommen', value: own.value.used, over: false },
-        { label: 'Rest', value: own.value.remaining, over: own.value.overplanned },
+        { label: 'Anspruch', value: own.value.entitlement, over: false, under: false },
+        { label: 'Genommen', value: own.value.used, over: false, under: false },
+        { label: 'Rest', value: own.value.remaining, over: own.value.overplanned, under: isUnderplanned(own.value.remaining) },
       ]
     : [],
 )
@@ -65,10 +66,11 @@ const tab = (on: boolean) =>
     <template v-else-if="statistics.statistics">
       <div v-if="showOwn" class="grid max-w-xl grid-cols-3 gap-3" data-testid="own">
         <template v-if="own">
-          <div v-for="t in tiles" :key="t.label" :class="['rounded-2xl border p-4', t.over ? 'border-danger bg-danger/10 text-danger' : 'border-fg/10 bg-surface']">
+          <div v-for="t in tiles" :key="t.label" :class="['rounded-2xl border p-4', t.over ? 'border-danger bg-danger/10 text-danger' : t.under ? 'border-accent bg-accent/10' : 'border-fg/10 bg-surface']">
             <div class="text-sm" :class="t.over ? '' : 'text-fg/70'">{{ t.label }}</div>
             <div class="text-3xl font-bold">{{ t.value }}</div>
             <div v-if="t.over" class="text-xs font-medium">überplant</div>
+            <div v-else-if="t.under" class="text-xs font-medium">unterplant</div>
           </div>
         </template>
         <p v-else class="col-span-3 text-sm text-fg/60">Für dieses Jahr gibt es keine eigenen Urlaubsdaten.</p>
