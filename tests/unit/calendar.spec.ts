@@ -172,7 +172,7 @@ describe('selectedRange', () => {
     })
   })
 
-  it('nimmt in der Zeitansicht nur den Starttag und schneidet die Uhrzeit ab', () => {
+  it('nimmt bei einer Auswahl mit Uhrzeit nur den Starttag und schneidet die Uhrzeit ab', () => {
     expect(selectedRange({ startStr: '2026-10-05T09:00:00', endStr: '2026-10-05T11:30:00', allDay: false })).toEqual({
       start: '2026-10-05',
       end: '2026-10-05',

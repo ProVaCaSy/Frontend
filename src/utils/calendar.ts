@@ -69,7 +69,8 @@ export function pickedEvents(ranges: Range[]): CalendarEvent[] {
 
 /**
  * Der Zeitraum einer Auswahl von FullCalendar. Bei ganztägiger Auswahl ist das Ende exklusiv,
- * in der Zeitansicht (Woche, Tag) zählt nur der Starttag.
+ * bei einer Auswahl mit Uhrzeit zählt nur der Starttag. Das kommt in den Rasteransichten (Monat, Woche, Tag) nicht vor,
+ * die Absicherung schadet aber nicht.
  */
 export function selectedRange(info: { startStr: string; endStr: string; allDay: boolean }): Range {
   const start = info.startStr.slice(0, 10)

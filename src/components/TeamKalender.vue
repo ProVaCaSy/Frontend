@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import FullCalendar, { useCalendarController } from '@fullcalendar/vue3'
 import themePlugin from '@fullcalendar/vue3/themes/classic'
 import dayGridPlugin from '@fullcalendar/vue3/daygrid'
-import timeGridPlugin from '@fullcalendar/vue3/timegrid'
 import interactionPlugin from '@fullcalendar/vue3/interaction'
 import deLocale from '@fullcalendar/vue3/locales/de'
 import type { CalendarOptions, DateSelectInfo, DatesSetInfo } from '@fullcalendar/vue3'
@@ -118,7 +117,7 @@ const weekendClass = (info: { dow: number }) => (info.dow === 0 || info.dow === 
 
 const options = computed<CalendarOptions>(() => ({
   controller, // für controller.gotoDate()
-  plugins: [themePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin],
+  plugins: [themePlugin, dayGridPlugin, interactionPlugin],
   locale: deLocale,
   colorScheme: dark.value ? 'dark' : 'light', // Dunkelmodus der App übernehmen
   initialView: 'dayGridMonth',
@@ -130,7 +129,7 @@ const options = computed<CalendarOptions>(() => ({
   headerToolbar: {
     start: 'title',
     ...(props.balance && { center: 'balance' }),
-    end: 'dayGridMonth,timeGridWeek,timeGridDay add jump today prev,next',
+    end: 'dayGridMonth,dayGridWeek,dayGridDay add jump today prev,next',
   },
   toolbarElements: props.balance ? { balance: { html: balanceHtml(props.balance) } } : {},
   // add und jump sind eigene Knöpfe, die übrigen werden nur umbenannt
@@ -156,9 +155,8 @@ const options = computed<CalendarOptions>(() => ({
   buttonClass,
 
   // Samstag und Sonntag erhalten die Klasse fc-weekend (Farbe siehe unten). dow: 0 = Sonntag, 6 = Samstag.
-  // In Monatsansicht färbt dayCellClass die Tageszelle, in Wochen- und Tagesansicht dayLaneClass die Spalte.
+  // Alle drei Ansichten sind Rasteransichten ohne Zeitachse, denn die Einträge sind ganztägig.
   dayCellClass: weekendClass,
-  dayLaneClass: weekendClass,
 
   selectable: true,
   select: onSelect,

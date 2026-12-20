@@ -27,7 +27,6 @@ vi.mock('@fullcalendar/vue3', async () => {
 })
 vi.mock('@fullcalendar/vue3/themes/classic', () => ({ default: { name: 'classic' } }))
 vi.mock('@fullcalendar/vue3/daygrid', () => ({ default: { name: 'daygrid' } }))
-vi.mock('@fullcalendar/vue3/timegrid', () => ({ default: { name: 'timegrid' } }))
 vi.mock('@fullcalendar/vue3/interaction', () => ({ default: { name: 'interaction' } }))
 vi.mock('@fullcalendar/vue3/locales/de', () => ({ default: { code: 'de' } }))
 vi.mock('@/services', () => ({
@@ -82,9 +81,9 @@ describe('TeamKalender', () => {
       expect(mountKalender().wrapper.find('[data-testid=fc]').exists()).toBe(true)
     })
 
-    it('nutzt Raster-, Zeit- und Interaktionsansicht im Theme classic, auf Deutsch, mit Montag als erstem Tag', () => {
+    it('nutzt Raster- und Interaktionsansicht im Theme classic, auf Deutsch, mit Montag als erstem Tag', () => {
       const o = mountKalender().options()
-      expect(o.plugins.map((p: { name: string }) => p.name)).toEqual(['classic', 'daygrid', 'timegrid', 'interaction'])
+      expect(o.plugins.map((p: { name: string }) => p.name)).toEqual(['classic', 'daygrid', 'interaction'])
       expect(o.locale).toEqual({ code: 'de' })
       expect(o.firstDay).toBe(1)
       expect(o.initialView).toBe('dayGridMonth')
@@ -136,7 +135,12 @@ describe('TeamKalender', () => {
     ])('gibt dem Wochentag %i die Klasse "%s"', (dow, expected) => {
       const o = mountKalender().options()
       expect(o.dayCellClass({ dow })).toBe(expected)
-      expect(o.dayLaneClass({ dow })).toBe(expected)
+    })
+
+    it('bietet Monat, Woche und Tag als Rasteransichten ohne Zeitachse an', () => {
+      const views = mountKalender().options().headerToolbar.end.split(' ')[0].split(',')
+      expect(views).toEqual(['dayGridMonth', 'dayGridWeek', 'dayGridDay'])
+      expect(views.some((v: string) => v.startsWith('timeGrid'))).toBe(false)
     })
 
     it('erlaubt das Markieren von Tagen', () => {
@@ -146,7 +150,7 @@ describe('TeamKalender', () => {
     it('ordnet die Kopfzeile: Titel links, rechts Ansicht, Plus, Datum, Heute, Zurück und Weiter', () => {
       expect(mountKalender().options().headerToolbar).toEqual({
         start: 'title',
-        end: 'dayGridMonth,timeGridWeek,timeGridDay add jump today prev,next',
+        end: 'dayGridMonth,dayGridWeek,dayGridDay add jump today prev,next',
       })
     })
 
@@ -300,7 +304,7 @@ describe('TeamKalender', () => {
       it('hebt in der Auswahl der Ansicht den aktiven Knopf hervor', () => {
         const k = mountKalender()
         const active = cls(k, { name: 'dayGridMonth', isSelected: true, buttonGroup: { hasSelection: true } })
-        const idle = cls(k, { name: 'timeGridWeek', isSelected: false, buttonGroup: { hasSelection: true } })
+        const idle = cls(k, { name: 'dayGridWeek', isSelected: false, buttonGroup: { hasSelection: true } })
         expect(active).toContain('bg-primary')
         expect(active).toContain('text-primary-fg')
         expect(idle).not.toContain('bg-primary')
@@ -317,7 +321,7 @@ describe('TeamKalender', () => {
           { name: 'prev', isSelected: false, buttonGroup: null },
           { name: 'next', isSelected: false, buttonGroup: null },
           { name: 'dayGridMonth', isSelected: true, buttonGroup: { hasSelection: true } },
-          { name: 'timeGridWeek', isSelected: false, buttonGroup: { hasSelection: true } },
+          { name: 'dayGridWeek', isSelected: false, buttonGroup: { hasSelection: true } },
         ]
         for (const info of infos) expect(cls(k, info), info.name).toMatch(/\bbg-(primary|surface|transparent)\b/)
       })
@@ -428,7 +432,7 @@ describe('TeamKalender', () => {
       expect(bar(k).exists()).toBe(false)
     })
 
-    it('nimmt in der Zeitansicht nur den Starttag', async () => {
+    it('nimmt bei einer Auswahl mit Uhrzeit nur den Starttag', async () => {
       const k = mountKalender()
       await select(k, '2026-10-05T09:00:00', '2026-10-05T12:00:00', false)
       expect(bar(k).text()).toContain('1 Tag ausgewählt')
