@@ -203,13 +203,10 @@ const options = computed<CalendarOptions>(() => ({
 </template>
 
 <style scoped>
-/* Einträge: ein heller Rand hält sie auch auf dem dunklen Hintergrund sichtbar. Offene Einträge haben einen gestrichelten Rand. */
+/* Einträge: ein heller Rand hält sie auch auf dem dunklen Hintergrund sichtbar. Offene und genehmigte Einträge sehen
+   im Kalender gleich aus (Wunsch des Kunden). Den Status zeigen die Übersicht und die Anträge. */
 :deep(.fc-absence) {
   border: 1px solid var(--color-he-hellblau-50);
-}
-:deep(.fc-open) {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--fg) 55%, transparent);
 }
 /* Wochenenden in einem leichten Rot. Das Rot liegt als Bildverlauf über dem Hintergrund, damit die Farbe des heutigen
    Tages erhalten bleibt. */

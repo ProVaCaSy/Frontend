@@ -55,20 +55,23 @@ describe('absenceEvents', () => {
       expect(e.className).toContain('fc-approved')
     })
 
-    it('zeigt offene Einträge hell mit dunkelblauer Schrift', () => {
+    it('zeigt offene Einträge in denselben Farben wie genehmigte', () => {
       const e = absenceEvents([vac('1', '2026-10-05', '2026-10-09', { status: Open })], nameOf)[0]!
-      expect(e.color).toBe('var(--color-he-hellblau-25)')
-      expect(e.contrastColor).toBe('var(--color-he-dunkelblau)')
+      expect(e.color).toBe('var(--color-he-dunkelblau)')
+      expect(e.contrastColor).toBe('#fff')
       expect(e.className).toContain('fc-open')
     })
 
-    it('unterscheidet offene und genehmigte Einträge in Farbe und Klasse', () => {
+    it('stellt offene und genehmigte Einträge gleich dar und unterscheidet sie nur an der Klasse', () => {
       const [open, approved] = absenceEvents(
         [vac('1', '2026-10-05', '2026-10-05', { status: Open }), vac('2', '2026-10-06', '2026-10-06', { status: Approved })],
         nameOf,
       )
-      expect(open!.color).not.toBe(approved!.color)
+      expect(open!.color).toBe(approved!.color)
+      expect(open!.contrastColor).toBe(approved!.contrastColor)
       expect(open!.className).not.toBe(approved!.className)
+      expect(open!.className).toContain('fc-open')
+      expect(approved!.className).not.toContain('fc-open')
     })
 
     it('lässt abgelehnte Einträge weg', () => {

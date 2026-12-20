@@ -19,10 +19,13 @@ export interface CalendarEvent {
   contrastColor?: string
 }
 
-// Offen: heller Hintergrund mit gestricheltem Rand (siehe TeamKalender.vue). Genehmigt: Dunkelblau mit weißer Schrift.
+// Offene und genehmigte Einträge sehen im Kalender gleich aus (Wunsch des Kunden): Dunkelblau mit weißer Schrift.
+// Sie unterscheiden sich nur in der Klasse (fc-open, fc-approved). Die Klasse ist ein Anknüpfungspunkt, falls die Darstellung
+// später doch getrennt werden soll, sie hat aktuell keine eigene Formatierung.
 // Die Farben sind CSS-Variablen aus style.css, sie gelten damit in hell und dunkel.
-const OPEN = { color: 'var(--color-he-hellblau-25)', contrastColor: 'var(--color-he-dunkelblau)', className: 'fc-absence fc-open' }
-const APPROVED = { color: 'var(--color-he-dunkelblau)', contrastColor: '#fff', className: 'fc-absence fc-approved' }
+const LOOK = { color: 'var(--color-he-dunkelblau)', contrastColor: '#fff' }
+const OPEN = { ...LOOK, className: 'fc-absence fc-open' }
+const APPROVED = { ...LOOK, className: 'fc-absence fc-approved' }
 
 /**
  * Abwesenheiten als Kalendereinträge. Der Titel ist der Name, mit Bezeichnung dahinter.
