@@ -10,6 +10,7 @@ import type { CalendarOptions, DateSelectInfo, DatesSetInfo } from '@fullcalenda
 import { useHolidays } from '@/composables/useHolidays'
 import { useTheme } from '@/composables/useTheme'
 import { absenceEvents, holidayEvents, pickedEvents, selectedRange, toggleDays } from '@/utils/calendar'
+import { balanceHtml, type BalanceInfo } from '@/utils/balance'
 import { addDays, toRanges } from '@/utils/dates'
 import { ICONS } from '@/utils/icons'
 import { btnCls } from '@/utils/styles'
@@ -21,7 +22,8 @@ import type { Range, User, Vacation } from '@/types'
 // Der Kalender erhält Einträge, Personen und Feiertage von der View und kennt weder Store noch Backend.
 // add: Eine Abwesenheit soll eingetragen werden, mit den markierten Zeiträumen (oder ohne).
 // range: Der sichtbare Zeitraum hat sich geändert. Die View lädt dafür die Abwesenheiten.
-const props = defineProps<{ vacations: Vacation[]; users: User[]; holidays: Record<string, string> }>()
+// balance: Der Resturlaub der angemeldeten Person. Er steht mit Jahr in der Mitte der Kopfzeile, ohne Angabe fehlt er.
+const props = defineProps<{ vacations: Vacation[]; users: User[]; holidays: Record<string, string>; balance?: BalanceInfo }>()
 const emit = defineEmits<{ add: [ranges?: Range[]]; range: [range: Range] }>()
 
 const { dayWeight } = useHolidays()
@@ -112,6 +114,8 @@ function buttonClass(info: { name: string; isSelected: boolean; buttonGroup: { h
   }
 }
 
+const weekendClass = (info: { dow: number }) => (info.dow === 0 || info.dow === 6 ? 'fc-weekend' : '')
+
 const options = computed<CalendarOptions>(() => ({
   controller, // für controller.gotoDate()
   plugins: [themePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin],
@@ -122,10 +126,13 @@ const options = computed<CalendarOptions>(() => ({
   height: '100%',
 
   // Reihenfolge wie im Mockup: Umschalter, Plus, Datum, Heute, Zurück und Weiter
+  // Der Resturlaub ist ein eigenes Element in der Mitte (toolbarElements)
   headerToolbar: {
     start: 'title',
+    ...(props.balance && { center: 'balance' }),
     end: 'dayGridMonth,timeGridWeek,timeGridDay add jump today prev,next',
   },
+  toolbarElements: props.balance ? { balance: { html: balanceHtml(props.balance) } } : {},
   // add und jump sind eigene Knöpfe, die übrigen werden nur umbenannt
   buttons: {
     add: { text: '+ Eintrag', hint: 'Abwesenheit eintragen', display: 'icon', iconContent: { html: svg('M12 5v14M5 12h14', 2.5) }, click: () => emit('add') },
@@ -134,12 +141,24 @@ const options = computed<CalendarOptions>(() => ({
     prev: { text: '‹', hint: 'Zurück', display: 'text' },
     next: { text: '›', hint: 'Weiter', display: 'text' },
   },
-  headerToolbarClass: 'mb-5 flex flex-wrap items-center justify-between gap-3',
-  toolbarSectionClass: 'flex flex-wrap items-center gap-2',
+  // Ab 72 rem Breite der Kopfzeile (@6xl, Container-Abfrage) sind es drei Spalten, die Seitenspalten sind gleich breit.
+  // So bleibt der Resturlaub in der Mitte, auch wenn der Titel länger oder kürzer wird (Mai, September, Tagesansicht).
+  // Ist es enger, steht der Resturlaub in einer eigenen Zeile unter Titel und Knöpfen.
+  headerToolbarClass: 'mb-5 flex flex-wrap items-center justify-between gap-3 @6xl:grid @6xl:grid-cols-[1fr_auto_1fr]',
+  toolbarSectionClass: (info: { name: string }) => {
+    if (info.name === 'center') return 'flex items-center text-center @max-6xl:order-last @max-6xl:w-full @max-6xl:justify-center'
+    const base = 'flex flex-wrap items-center gap-2'
+    return info.name === 'end' ? `${base} @6xl:col-start-3 @6xl:justify-self-end` : base
+  },
   toolbarTitleClass: 'text-xl md:text-2xl font-semibold',
   buttonGroupClass: (info: { hasSelection: boolean }) =>
     info.hasSelection ? 'inline-flex rounded-lg bg-fg/5 border border-fg/10 p-0.5' : 'inline-flex gap-2',
   buttonClass,
+
+  // Samstag und Sonntag erhalten die Klasse fc-weekend (Farbe siehe unten). dow: 0 = Sonntag, 6 = Samstag.
+  // In Monatsansicht färbt dayCellClass die Tageszelle, in Wochen- und Tagesansicht dayLaneClass die Spalte.
+  dayCellClass: weekendClass,
+  dayLaneClass: weekendClass,
 
   selectable: true,
   select: onSelect,
@@ -149,7 +168,7 @@ const options = computed<CalendarOptions>(() => ({
 </script>
 
 <template>
-  <div class="h-full min-h-140">
+  <div class="@container h-full min-h-140">
     <FullCalendar ref="cal" :options="options" />
 
     <!-- Verstecktes Datumsfeld für den Knopf "Datum". Es liegt fest im Fenster und wird beim Öffnen unter den Knopf gelegt. -->
@@ -191,6 +210,11 @@ const options = computed<CalendarOptions>(() => ({
 :deep(.fc-open) {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+/* Wochenenden in einem leichten Rot. Das Rot liegt als Bildverlauf über dem Hintergrund, damit die Farbe des heutigen
+   Tages erhalten bleibt. */
+:deep(.fc-weekend) {
+  background-image: linear-gradient(color-mix(in srgb, var(--color-he-rot) 7%, transparent), color-mix(in srgb, var(--color-he-rot) 7%, transparent));
 }
 /* Feiertage und gewählte Tage als getönter Hintergrund */
 :deep(.fc-holiday) {

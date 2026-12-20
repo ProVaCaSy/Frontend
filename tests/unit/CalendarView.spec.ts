@@ -24,7 +24,12 @@ vi.mock('@/components/TeamKalender.vue', async () => {
   return {
     default: defineComponent({
       name: 'TeamKalenderStub',
-      props: { vacations: { type: Array, required: true }, users: { type: Array, required: true }, holidays: { type: Object, required: true } },
+      props: {
+        vacations: { type: Array, required: true },
+        users: { type: Array, required: true },
+        holidays: { type: Object, required: true },
+        balance: { type: Object, default: undefined },
+      },
       emits: ['range', 'add'],
       setup: () => () => h('div', { 'data-testid': 'kalender' }),
     }),
@@ -94,6 +99,9 @@ const balanceOf = (userId: string, extra: Partial<VacationBalance> = {}): Vacati
   ...extra,
 })
 
+// Der Resturlaub geht als Eigenschaft an den Kalender, der ihn in seiner Kopfzeile zeigt
+const balanceProp = (v: ReturnType<typeof mountView>) => v.wrapper.findComponent(TeamKalender).props('balance')
+
 describe('CalendarView', () => {
   describe('Resturlaub', () => {
     it('lädt beim Öffnen die Statistik und zeigt den eigenen Resturlaub', async () => {
@@ -101,7 +109,7 @@ describe('CalendarView', () => {
       const v = mountView()
       await flushPromises()
       expect(statisticsService.getStatistics).toHaveBeenCalledOnce()
-      expect(v.wrapper.get('[data-testid=balance]').text().replace(/\s+/g, ' ')).toBe('Resturlaub 2026: 22 von 30 Tagen')
+      expect(balanceProp(v)).toMatchObject({ year: 2026, remaining: 22, entitlement: 30, overplanned: false })
     })
 
     it('zeigt aus der Statistik der Fakultät nur die eigene Zeile', async () => {
@@ -111,14 +119,14 @@ describe('CalendarView', () => {
       })
       const v = mountView()
       await flushPromises()
-      expect(v.wrapper.get('strong').text()).toBe('17')
+      expect(balanceProp(v)).toMatchObject({ remaining: 17 })
     })
 
     it('zeigt dem Sekretariat ohne eigene Zeile nichts', async () => {
       statisticsService.getStatistics.mockResolvedValue({ year: 2026, users: [balanceOf(professor.id)] })
       const v = mountView(sekretariat)
       await flushPromises()
-      expect(v.wrapper.find('[data-testid=balance]').exists()).toBe(false)
+      expect(balanceProp(v)).toBeUndefined()
       expect(v.wrapper.find('[data-testid=balance-failed]').exists()).toBe(false)
     })
 
@@ -129,7 +137,7 @@ describe('CalendarView', () => {
       })
       const v = mountView()
       await flushPromises()
-      expect(v.wrapper.get('[data-testid=balance]').text()).toContain('um 2 Tage überplant')
+      expect(balanceProp(v)).toMatchObject({ remaining: -2, overplanned: true })
     })
 
     it('zeigt bei einem Ladefehler einen ruhigen Hinweis, aber keine Fehlermeldung', async () => {

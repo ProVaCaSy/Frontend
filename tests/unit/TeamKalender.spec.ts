@@ -91,6 +91,54 @@ describe('TeamKalender', () => {
       expect(o.height).toBe('100%')
     })
 
+    describe('Resturlaub in der Kopfzeile', () => {
+      const balance = { year: 2026, entitlement: 30, remaining: 22, overplanned: false }
+      const withBalance = () => {
+        setActivePinia(createPinia())
+        const wrapper = mount(TeamKalender, { props: { vacations: [], users: MOCK_USERS, holidays: {}, balance } })
+        return wrapper.findComponent(FullCalendar).props('options') as Record<string, any>
+      }
+
+      it('steht in der Mitte zwischen Titel und Ansichtsknöpfen', () => {
+        const o = withBalance()
+        expect(Object.keys(o.headerToolbar)).toEqual(['start', 'center', 'end'])
+        expect(o.headerToolbar.center).toBe('balance')
+        expect(o.toolbarElements.balance.html).toContain('Resturlaub 2026')
+      })
+
+      it('fehlt ohne Angabe, dann gibt es auch keine Mitte', () => {
+        const o = mountKalender().options()
+        expect(o.headerToolbar.center).toBeUndefined()
+        expect(o.toolbarElements).toEqual({})
+      })
+
+      it('lässt nur die mittlere Spalte bei wenig Platz in eine eigene Zeile rutschen', () => {
+        const o = mountKalender().options()
+        expect(o.toolbarSectionClass({ name: 'center' })).toContain('@max-6xl:order-last')
+        expect(o.toolbarSectionClass({ name: 'start' })).not.toContain('order-last')
+        expect(o.toolbarSectionClass({ name: 'end' })).not.toContain('order-last')
+      })
+
+      it('legt bei viel Platz drei Spalten an und setzt die Knöpfe in die dritte, auch ohne Resturlaub', () => {
+        const o = mountKalender().options()
+        expect(o.headerToolbarClass).toContain('@6xl:grid-cols-[1fr_auto_1fr]')
+        expect(o.toolbarSectionClass({ name: 'end' })).toContain('@6xl:col-start-3')
+      })
+    })
+
+    // dow: 0 = Sonntag, 6 = Samstag. Die Klasse färbt Tageszellen (Monat) und Spalten (Woche, Tag).
+    it.each([
+      [0, 'fc-weekend'],
+      [6, 'fc-weekend'],
+      [1, ''],
+      [3, ''],
+      [5, ''],
+    ])('gibt dem Wochentag %i die Klasse "%s"', (dow, expected) => {
+      const o = mountKalender().options()
+      expect(o.dayCellClass({ dow })).toBe(expected)
+      expect(o.dayLaneClass({ dow })).toBe(expected)
+    })
+
     it('erlaubt das Markieren von Tagen', () => {
       expect(mountKalender().options().selectable).toBe(true)
     })

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AbsenceForm from '@/components/AbsenceForm.vue'
 import Modal from '@/components/Modal.vue'
 import TeamKalender from '@/components/TeamKalender.vue'
-import VacationBalance from '@/components/VacationBalance.vue'
 import { useAbsenceForm } from '@/composables/useAbsenceForm'
 import { useAuthStore } from '@/stores/auth'
 import { useStatisticsStore } from '@/stores/statistics'
 import { useVacationsStore } from '@/stores/vacations'
+import type { BalanceInfo } from '@/utils/balance'
 import type { Range } from '@/types'
 
 const auth = useAuthStore()
@@ -15,6 +15,11 @@ const store = useVacationsStore()
 const statistics = useStatisticsStore()
 onMounted(() => statistics.load())
 const { form, open, close, save, findOverlap } = useAbsenceForm()
+
+// Resturlaub der angemeldeten Person. Das Sekretariat hat keine eigene Zeile und sieht nichts.
+const balance = computed<BalanceInfo | undefined>(() =>
+  statistics.own && statistics.statistics ? { ...statistics.own, year: statistics.statistics.year } : undefined,
+)
 
 // Nach dem Speichern ändert sich der Resturlaub, deshalb wird die Statistik neu geladen
 async function saveAndRefresh(...args: Parameters<typeof save>) {
@@ -40,9 +45,8 @@ async function load(range: Range) {
   <div class="flex h-full flex-col gap-3">
     <div v-if="loadError" role="alert" class="rounded-xl bg-danger px-4 py-3 text-sm text-danger-fg">{{ loadError }}</div>
 
-    <!-- Resturlaub der angemeldeten Person. Das Sekretariat hat keine eigene Zeile und sieht nichts. -->
-    <VacationBalance v-if="statistics.own && statistics.statistics" :balance="statistics.own" :year="statistics.statistics.year" />
-    <p v-else-if="statistics.failed" class="text-sm text-fg/60" data-testid="balance-failed">Der Resturlaub ist gerade nicht verfügbar.</p>
+    <!-- Der Resturlaub steht in der Kopfzeile des Kalenders. Nur wenn er nicht geladen werden konnte, steht hier ein Hinweis. -->
+    <p v-if="!balance && statistics.failed" class="text-sm text-fg/60" data-testid="balance-failed">Der Resturlaub ist gerade nicht verfügbar.</p>
 
     <div class="min-h-0 flex-1">
       <!-- Abgelehnte Einträge erscheinen nicht im Kalender (store.visible) -->
@@ -50,6 +54,7 @@ async function load(range: Range) {
         :vacations="store.visible"
         :users="store.users"
         :holidays="store.holidays"
+        :balance="balance"
         @range="load"
         @add="(ranges) => open({ ranges })"
       />
