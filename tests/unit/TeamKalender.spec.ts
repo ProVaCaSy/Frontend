@@ -113,19 +113,25 @@ describe('TeamKalender', () => {
 
       it('lässt nur die mittlere Spalte bei wenig Platz in eine eigene Zeile rutschen', () => {
         const o = mountKalender().options()
-        expect(o.toolbarSectionClass({ name: 'center' })).toContain('@max-6xl:order-last')
+        expect(o.toolbarSectionClass({ name: 'center' })).toContain('@max-[72rem]:order-last')
         expect(o.toolbarSectionClass({ name: 'start' })).not.toContain('order-last')
         expect(o.toolbarSectionClass({ name: 'end' })).not.toContain('order-last')
       })
 
-      it('legt bei viel Platz drei Spalten an und setzt die Knöpfe in die dritte, auch ohne Resturlaub', () => {
-        const o = mountKalender().options()
-        expect(o.headerToolbarClass).toContain('@6xl:grid-cols-[1fr_auto_1fr]')
-        expect(o.toolbarSectionClass({ name: 'end' })).toContain('@6xl:col-start-3')
+      it('hält bei viel Platz alles in einer Zeile: fester Titel, Resturlaub füllt die Mitte, Knöpfe behalten ihre Breite', () => {
+        const o = withBalance()
+        expect(o.toolbarSectionClass({ name: 'start' })).toContain('@[72rem]:w-72')
+        expect(o.toolbarSectionClass({ name: 'center' })).toContain('@[72rem]:flex-1')
+        expect(o.toolbarSectionClass({ name: 'end' })).toContain('@[72rem]:shrink-0')
+        expect(o.headerToolbarClass).not.toContain('grid')
+      })
+
+      it('gibt dem Titel ohne Resturlaub keine feste Breite', () => {
+        expect(mountKalender().options().toolbarSectionClass({ name: 'start' })).not.toContain('w-72')
       })
     })
 
-    // dow: 0 = Sonntag, 6 = Samstag. Die Klasse färbt Tageszellen (Monat) und Spalten (Woche, Tag).
+    // dow: 0 = Sonntag, 6 = Samstag. Die Klasse färbt die Tageszellen in allen Ansichten.
     it.each([
       [0, 'fc-weekend'],
       [6, 'fc-weekend'],

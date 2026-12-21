@@ -140,16 +140,19 @@ const options = computed<CalendarOptions>(() => ({
     prev: { text: '‹', hint: 'Zurück', display: 'text' },
     next: { text: '›', hint: 'Weiter', display: 'text' },
   },
-  // Ab 72 rem Breite der Kopfzeile (@6xl, Container-Abfrage) sind es drei Spalten, die Seitenspalten sind gleich breit.
-  // So bleibt der Resturlaub in der Mitte, auch wenn der Titel länger oder kürzer wird (Mai, September, Tagesansicht).
-  // Ist es enger, steht der Resturlaub in einer eigenen Zeile unter Titel und Knöpfen.
-  headerToolbarClass: 'mb-5 flex flex-wrap items-center justify-between gap-3 @6xl:grid @6xl:grid-cols-[1fr_auto_1fr]',
+  // Kopfzeile in einer Zeile: Titel, Resturlaub und Knöpfe. Ab 72 rem Breite des Kalenders (Container-Abfrage) hat der
+  // Titel eine feste Breite, der Resturlaub füllt den Platz bis zu den Knöpfen und steht darin mittig. So wandert er nicht,
+  // wenn der Titel länger oder kürzer wird (Mai, September, Tagesansicht). Die Knöpfe behalten ihre Breite und brechen
+  // nicht um. Ab 90 rem wird der Titel größer und bekommt mehr Platz. Ist es enger als 72 rem, steht der Resturlaub in
+  // einer eigenen Zeile unter Titel und Knöpfen.
+  headerToolbarClass: 'mb-5 flex flex-wrap items-center justify-between gap-3',
   toolbarSectionClass: (info: { name: string }) => {
-    if (info.name === 'center') return 'flex items-center text-center @max-6xl:order-last @max-6xl:w-full @max-6xl:justify-center'
+    if (info.name === 'center') return 'flex items-center justify-center text-center @max-[72rem]:order-last @max-[72rem]:w-full @[72rem]:flex-1'
     const base = 'flex flex-wrap items-center gap-2'
-    return info.name === 'end' ? `${base} @6xl:col-start-3 @6xl:justify-self-end` : base
+    if (info.name === 'end') return `${base} @[72rem]:shrink-0`
+    return props.balance ? `${base} @[72rem]:w-72 @[72rem]:shrink-0 @[90rem]:w-84` : base
   },
-  toolbarTitleClass: 'text-xl md:text-2xl font-semibold',
+  toolbarTitleClass: 'text-xl @[90rem]:text-2xl font-semibold',
   buttonGroupClass: (info: { hasSelection: boolean }) =>
     info.hasSelection ? 'inline-flex rounded-lg bg-fg/5 border border-fg/10 p-0.5' : 'inline-flex gap-2',
   buttonClass,
