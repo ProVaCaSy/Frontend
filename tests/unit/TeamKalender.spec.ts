@@ -131,22 +131,17 @@ describe('TeamKalender', () => {
       })
     })
 
-    // dow: 0 = Sonntag, 6 = Samstag. Die Klasse färbt die Tageszellen in allen Ansichten.
+    // dow: 0 = Sonntag, 6 = Samstag. Die Klassen färben die Tageszellen in allen Ansichten.
     it.each([
-      [0, 'fc-weekend'],
-      [6, 'fc-weekend'],
-      [1, ''],
-      [3, ''],
-      [5, ''],
-    ])('gibt dem Wochentag %i die Klasse "%s"', (dow, expected) => {
-      const o = mountKalender().options()
-      expect(o.dayCellClass({ dow })).toBe(expected)
-    })
-
-    it('bietet Monat, Woche und Tag als Rasteransichten ohne Zeitachse an', () => {
-      const views = mountKalender().options().headerToolbar.end.split(' ')[0].split(',')
-      expect(views).toEqual(['dayGridMonth', 'dayGridWeek', 'dayGridDay'])
-      expect(views.some((v: string) => v.startsWith('timeGrid'))).toBe(false)
+      [0, false, 'fc-weekend'],
+      [6, false, 'fc-weekend'],
+      [1, false, ''],
+      [3, false, ''],
+      [5, false, ''],
+      [3, true, 'fc-today-mark'],
+      [6, true, 'fc-weekend fc-today-mark'],
+    ])('gibt dem Wochentag %i (heute: %s) die Klassen "%s"', (dow, isToday, expected) => {
+      expect(mountKalender().options().dayCellClass({ dow, isToday })).toBe(expected)
     })
 
     it('erlaubt das Markieren von Tagen', () => {

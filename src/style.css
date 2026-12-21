@@ -32,6 +32,7 @@
   --accent: var(--color-he-hellblau); /* Hervorhebungen, Fokus, Markierungen */
   --danger: var(--color-he-rot); /* Löschen, Ablehnen */
   --danger-fg: #fff;
+  --today-corner: var(--color-he-dunkelblau); /* Ecken des heutigen Tages im Kalender */
   color-scheme: light;
 }
 
@@ -42,6 +43,7 @@
   --fg: #fff;
   --primary: var(--color-he-hellblau);
   --primary-fg: var(--color-he-dunkelblau); /* etwa 4,8 zu 1 Kontrast */
+  --today-corner: var(--color-he-hellblau); /* Dunkelblau wäre auf dem dunklen Grund unsichtbar */
   color-scheme: dark;
 }
 
@@ -104,6 +106,6 @@ body {
   --fc-classic-event-contrast: #fff;
   --fc-classic-background-event: var(--color-he-hellblau);
   --fc-classic-highlight: color-mix(in srgb, var(--color-he-hellblau) 20%, transparent);
-  --fc-classic-today: color-mix(in srgb, var(--color-he-hellblau) 15%, transparent);
+  --fc-classic-today: color-mix(in srgb, var(--color-he-hellblau) 35%, transparent);
   --fc-classic-now: var(--color-he-rot);
 }

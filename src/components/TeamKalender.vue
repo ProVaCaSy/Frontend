@@ -113,7 +113,9 @@ function buttonClass(info: { name: string; isSelected: boolean; buttonGroup: { h
   }
 }
 
-const weekendClass = (info: { dow: number }) => (info.dow === 0 || info.dow === 6 ? 'fc-weekend' : '')
+// Klassen einer Tageszelle: Samstag und Sonntag (dow: 0 = Sonntag, 6 = Samstag) und der heutige Tag
+const dayClass = (info: { dow: number; isToday: boolean }) =>
+  [info.dow === 0 || info.dow === 6 ? 'fc-weekend' : '', info.isToday ? 'fc-today-mark' : ''].filter(Boolean).join(' ')
 
 const options = computed<CalendarOptions>(() => ({
   controller, // für controller.gotoDate()
@@ -157,9 +159,9 @@ const options = computed<CalendarOptions>(() => ({
     info.hasSelection ? 'inline-flex rounded-lg bg-fg/5 border border-fg/10 p-0.5' : 'inline-flex gap-2',
   buttonClass,
 
-  // Samstag und Sonntag erhalten die Klasse fc-weekend (Farbe siehe unten). dow: 0 = Sonntag, 6 = Samstag.
+  // Samstag und Sonntag erhalten die Klasse fc-weekend, der heutige Tag fc-today-mark (Farben siehe unten).
   // Alle drei Ansichten sind Rasteransichten ohne Zeitachse, denn die Einträge sind ganztägig.
-  dayCellClass: weekendClass,
+  dayCellClass: dayClass,
 
   selectable: true,
   select: onSelect,
@@ -209,10 +211,24 @@ const options = computed<CalendarOptions>(() => ({
 :deep(.fc-absence) {
   border: 1px solid var(--color-he-hellblau-50);
 }
-/* Wochenenden in einem leichten Rot. Das Rot liegt als Bildverlauf über dem Hintergrund, damit die Farbe des heutigen
-   Tages erhalten bleibt. */
+/* Wochenenden in einem Rot, das auch auf kontrastarmen Bildschirmen sichtbar bleibt. Der heutige Tag hat zusätzlich
+   vier Ecken in Dunkelblau (im Dunkelmodus Hellblau). Beides liegt als Bildverlauf über dem Hintergrund der Zelle. Die
+   Ebenen stehen in Variablen und werden in einer Regel zusammengesetzt, damit ein Samstag, der heute ist, beides zeigt.
+   Jede Ecke ist ein Dreieck: Ein Verlauf mit 45 Grad Schritten beginnt in der Ecke und endet nach 9 px. */
 :deep(.fc-weekend) {
-  background-image: linear-gradient(color-mix(in srgb, var(--color-he-rot) 7%, transparent), color-mix(in srgb, var(--color-he-rot) 7%, transparent));
+  --weekend-tint: color-mix(in srgb, var(--color-he-rot) 16%, transparent); /* Stärke der Tönung, auf kontrastarmen Bildschirmen wichtig */
+  --weekend-layer: linear-gradient(var(--weekend-tint), var(--weekend-tint));
+}
+:deep(.fc-today-mark) {
+  --corners:
+    linear-gradient(135deg, var(--today-corner) 0 9px, transparent 9px),
+    linear-gradient(225deg, var(--today-corner) 0 9px, transparent 9px),
+    linear-gradient(315deg, var(--today-corner) 0 9px, transparent 9px),
+    linear-gradient(45deg, var(--today-corner) 0 9px, transparent 9px);
+}
+:deep(.fc-weekend),
+:deep(.fc-today-mark) {
+  background-image: var(--corners, none), var(--weekend-layer, none);
 }
 /* Feiertage und gewählte Tage als getönter Hintergrund */
 :deep(.fc-holiday) {
