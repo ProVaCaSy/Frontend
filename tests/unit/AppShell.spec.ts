@@ -175,4 +175,19 @@ describe('AppShell', () => {
       expect(wrapper.get('[data-testid=mobile-title]').text()).toBe('Übersicht')
     })
   })
+
+  // Die Leiste klappt unter 1024 px Breite ein (Tailwind lg), damit sie auch bei 180 % Vergrößerung im Browser Platz lässt
+  describe('Einklappen', () => {
+    it('legt die Seitenleiste erst ab lg fest an die Seite, darunter ist sie ein Menü', async () => {
+      const { wrapper } = await mountShell()
+      expect(aside(wrapper).classes()).toEqual(expect.arrayContaining(['lg:static', 'lg:translate-x-0', 'lg:w-52']))
+      expect(wrapper.get('header').classes()).toContain('lg:hidden')
+      expect(wrapper.get('[aria-label="Menü schließen"]').classes()).toContain('lg:hidden')
+    })
+
+    it('nutzt für das Einklappen keinen kleineren Schwellenwert mehr', async () => {
+      const { wrapper } = await mountShell()
+      expect(wrapper.html()).not.toMatch(/\bmd:/)
+    })
+  })
 })

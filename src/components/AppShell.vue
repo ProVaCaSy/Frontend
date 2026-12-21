@@ -8,7 +8,8 @@ import { roleLabel } from '@/utils/access'
 import type { NavItem } from '@/router/navigation'
 import type { User } from '@/types'
 
-// Rahmen der App: Seitenleiste (auf dem Handy als Menü) und Inhaltsbereich.
+// Rahmen der App: Seitenleiste und Inhaltsbereich. Unter 1024 px Breite (lg), auch bei starker Vergrößerung im Browser (zum Beispiel
+// 180 %), ist die Seitenleiste ein Menü, das sich über die Kopfzeile öffnet.
 // Benutzer, Menüeinträge und Zähler bekommt die Komponente von außen.
 const props = defineProps<{ user: User; nav: NavItem[]; pending: number }>()
 const emit = defineEmits<{ logout: [] }>()
@@ -24,9 +25,9 @@ const go = (e: MouseEvent, navigate: (e?: MouseEvent) => unknown) => {
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col md:flex-row">
+  <div class="flex h-dvh flex-col lg:flex-row">
     <!-- Kopfzeile, nur auf dem Handy -->
-    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-fg/10 bg-surface px-4 md:hidden">
+    <header class="flex h-14 shrink-0 items-center gap-3 border-b border-fg/10 bg-surface px-4 lg:hidden">
       <button
         type="button"
         aria-label="Menü öffnen"
@@ -38,12 +39,12 @@ const go = (e: MouseEvent, navigate: (e?: MouseEvent) => unknown) => {
       <span data-testid="mobile-title" class="flex-1 font-semibold tracking-tight">{{ title }}</span>
       <span v-if="showPending" data-testid="mobile-pending" class="min-w-5 rounded-full bg-he-rot px-1.5 text-center text-[11px] font-semibold text-white">{{ pending }}</span>
     </header>
-    <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden" data-testid="backdrop" @click="menuOpen = false" />
+    <div v-if="menuOpen" class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden" data-testid="backdrop" @click="menuOpen = false" />
 
     <!-- Seitenleiste -->
     <aside
       :class="[
-        'fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-fg/10 bg-surface p-4 transition-transform duration-200 md:static md:z-auto md:w-52 md:translate-x-0',
+        'fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-fg/10 bg-surface p-4 transition-transform duration-200 lg:static lg:z-auto lg:w-52 lg:translate-x-0',
         menuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
       ]"
     >
@@ -54,7 +55,7 @@ const go = (e: MouseEvent, navigate: (e?: MouseEvent) => unknown) => {
         <button
           type="button"
           aria-label="Menü schließen"
-          class="-mr-1 h-8 w-8 rounded-lg text-fg/60 hover:bg-fg/10 hover:text-fg md:hidden"
+          class="-mr-1 h-8 w-8 rounded-lg text-fg/60 hover:bg-fg/10 hover:text-fg lg:hidden"
           @click="menuOpen = false"
         >✕</button>
       </div>
@@ -90,6 +91,6 @@ const go = (e: MouseEvent, navigate: (e?: MouseEvent) => unknown) => {
       </div>
     </aside>
 
-    <main class="min-h-0 min-w-0 flex-1 overflow-auto p-4 md:p-6"><slot /></main>
+    <main class="min-h-0 min-w-0 flex-1 overflow-auto p-4 lg:p-6"><slot /></main>
   </div>
 </template>
