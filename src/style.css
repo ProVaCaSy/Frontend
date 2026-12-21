@@ -32,7 +32,7 @@
   --accent: var(--color-he-hellblau); /* Hervorhebungen, Fokus, Markierungen */
   --danger: var(--color-he-rot); /* Löschen, Ablehnen */
   --danger-fg: #fff;
-  --today-corner: var(--color-he-dunkelblau); /* Ecken des heutigen Tages im Kalender */
+  --today-mark: var(--color-he-dunkelblau); /* Streifen oben am heutigen Tag im Kalender */
   color-scheme: light;
 }
 
@@ -43,7 +43,7 @@
   --fg: #fff;
   --primary: var(--color-he-hellblau);
   --primary-fg: var(--color-he-dunkelblau); /* etwa 4,8 zu 1 Kontrast */
-  --today-corner: var(--color-he-hellblau); /* Dunkelblau wäre auf dem dunklen Grund unsichtbar */
+  --today-mark: var(--color-he-hellblau); /* Dunkelblau wäre auf dem dunklen Grund unsichtbar */
   color-scheme: dark;
 }
 

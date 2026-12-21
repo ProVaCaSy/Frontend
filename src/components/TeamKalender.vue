@@ -162,6 +162,7 @@ const options = computed<CalendarOptions>(() => ({
   // Samstag und Sonntag erhalten die Klasse fc-weekend, der heutige Tag fc-today-mark (Farben siehe unten).
   // Alle drei Ansichten sind Rasteransichten ohne Zeitachse, denn die Einträge sind ganztägig.
   dayCellClass: dayClass,
+  dayCellTopInnerClass: (info: { isToday: boolean }) => (info.isToday ? 'font-bold' : ''), // Tageszahl von heute fett
 
   selectable: true,
   select: onSelect,
@@ -211,24 +212,16 @@ const options = computed<CalendarOptions>(() => ({
 :deep(.fc-absence) {
   border: 1px solid var(--color-he-hellblau-50);
 }
-/* Wochenenden in einem Rot, das auch auf kontrastarmen Bildschirmen sichtbar bleibt. Der heutige Tag hat zusätzlich
-   vier Ecken in Dunkelblau (im Dunkelmodus Hellblau). Beides liegt als Bildverlauf über dem Hintergrund der Zelle. Die
-   Ebenen stehen in Variablen und werden in einer Regel zusammengesetzt, damit ein Samstag, der heute ist, beides zeigt.
-   Jede Ecke ist ein Dreieck: Ein Verlauf mit 45 Grad Schritten beginnt in der Ecke und endet nach 9 px. */
+/* Wochenenden in einem Rot, das auch auf kontrastarmen Bildschirmen sichtbar bleibt. Das Rot liegt als Bildverlauf über
+   dem Hintergrund, damit die Farbe des heutigen Tages erhalten bleibt. */
 :deep(.fc-weekend) {
   --weekend-tint: color-mix(in srgb, var(--color-he-rot) 16%, transparent); /* Stärke der Tönung, auf kontrastarmen Bildschirmen wichtig */
-  --weekend-layer: linear-gradient(var(--weekend-tint), var(--weekend-tint));
+  background-image: linear-gradient(var(--weekend-tint), var(--weekend-tint));
 }
+/* Der heutige Tag hat einen Streifen oben in Dunkelblau (im Dunkelmodus Hellblau) und eine fette Tageszahl. Der Streifen
+   ist ein innerer Schatten, er stört weder die Einträge noch die Wochenendfarbe. */
 :deep(.fc-today-mark) {
-  --corners:
-    linear-gradient(135deg, var(--today-corner) 0 9px, transparent 9px),
-    linear-gradient(225deg, var(--today-corner) 0 9px, transparent 9px),
-    linear-gradient(315deg, var(--today-corner) 0 9px, transparent 9px),
-    linear-gradient(45deg, var(--today-corner) 0 9px, transparent 9px);
-}
-:deep(.fc-weekend),
-:deep(.fc-today-mark) {
-  background-image: var(--corners, none), var(--weekend-layer, none);
+  box-shadow: inset 0 4px 0 0 var(--today-mark);
 }
 /* Feiertage und gewählte Tage als getönter Hintergrund */
 :deep(.fc-holiday) {

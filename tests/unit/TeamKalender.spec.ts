@@ -144,6 +144,12 @@ describe('TeamKalender', () => {
       expect(mountKalender().options().dayCellClass({ dow, isToday })).toBe(expected)
     })
 
+    it('schreibt nur die Tageszahl von heute fett', () => {
+      const o = mountKalender().options()
+      expect(o.dayCellTopInnerClass({ isToday: true })).toBe('font-bold')
+      expect(o.dayCellTopInnerClass({ isToday: false })).toBe('')
+    })
+
     it('erlaubt das Markieren von Tagen', () => {
       expect(mountKalender().options().selectable).toBe(true)
     })
